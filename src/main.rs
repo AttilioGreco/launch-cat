@@ -1,12 +1,15 @@
 mod apps;
+mod icons;
 mod projects;
 mod session;
+mod theme;
 mod ui;
 use std::path::Path;
 type Result<T> = std::result::Result<T, String>;
 pub struct Item {
     name: String,
     detail: String,
+    pub icon: Option<String>,
     layout: Option<projects::Layout>,
 }
 
@@ -24,6 +27,7 @@ fn run() -> Result<()> {
                 .map(|a| Item {
                     name: a.name.clone(),
                     detail: a.detail.clone(),
+                    icon: a.icon.clone(),
                     layout: None,
                 })
                 .collect();
@@ -46,6 +50,7 @@ fn run() -> Result<()> {
                         },
                         p.dir.display()
                     ),
+                    icon: None,
                     layout: Some(p.layout.clone()),
                 })
                 .collect();

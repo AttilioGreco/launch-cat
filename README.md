@@ -11,7 +11,24 @@ nix build github:AttilioGreco/nido#nido-bin
 
 Per Home Manager aggiungere `inputs.nido.packages.${pkgs.stdenv.hostPlatform.system}.nido-bin` a `home.packages` dopo aver dichiarato l'input flake `github:AttilioGreco/nido`. Il pacchetto di default compila dai sorgenti. Il tarball Linux x86_64 richiede glibc 2.43 o successiva, libgcc, Wayland, xkbcommon e OpenGL. Il pacchetto Nix include le dipendenze runtime.
 
+## Tema
+
+Nido legge i colori da `~/.config/nido/theme.json`; se non c'è, da `~/.config/desktop-theme.json`, comune alle altre applicazioni. Le chiavi mancanti mantengono i colori predefiniti.
+
+```json
+{ "colors": { "background": "#18181a", "surface": "#202023", "elevated": "#3a3a3f", "border": "#3a3a3f", "text": "#e6e6ea", "muted": "#b4b4bb", "accent": "#d8d8de" } }
+```
+
 ## Sviluppo
+
+Su NixOS, dalla radice del progetto, esegui uno dei due comandi.
+
+```sh
+just dev           # Applicazioni
+just dev projects  # Progetti
+```
+
+La ricetta attiva automaticamente la shell Nix di Nido. Se è già attiva, usa direttamente Cargo. Per eseguire i controlli manuali usa la stessa shell.
 
 ```sh
 nix develop

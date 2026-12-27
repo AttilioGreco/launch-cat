@@ -12,6 +12,9 @@ check:
     test "$(target/debug/nido --version)" = "nido $(just version)"
     bash tests/session.sh
 
+dev target="apps":
+    @if [ "${NIDO_DEV_SHELL:-}" = "1" ]; then cargo run --locked -- {{quote(target)}}; else nix develop -c cargo run --locked -- {{quote(target)}}; fi
+
 # Anteprima senza commit o push
 release-check version="patch":
     cargo release {{quote(version)}}

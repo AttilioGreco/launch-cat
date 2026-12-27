@@ -10,7 +10,8 @@
       packages.${system} = { inherit nido; default = nido; nido-bin = pkgs.callPackage ./package-bin.nix { }; };
       devShells.${system}.default = pkgs.mkShell {
         packages = with pkgs; [ cargo cargo-release rustc rustfmt clippy just git gh jq glib libnotify alacritty mango ];
-        LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath nido.buildInputs;
+        LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (with pkgs; [ libGL wayland libxkbcommon libx11 ]);
+        NIDO_DEV_SHELL = "1";
       };
     };
 }

@@ -10,6 +10,7 @@ use std::process::Command;
 pub struct App {
     pub name: String,
     pub detail: String,
+    pub icon: Option<String>,
     desktop_file: PathBuf,
 }
 
@@ -97,6 +98,7 @@ fn read_app(path: PathBuf) -> Option<App> {
     let mut in_entry = false;
     let mut name = None;
     let mut comment = None;
+    let mut icon = None;
     let mut kind = None;
     let mut hidden = false;
     let mut no_display = false;
@@ -115,6 +117,7 @@ fn read_app(path: PathBuf) -> Option<App> {
         match key {
             "Name" => name = Some(value.to_string()),
             "Comment" => comment = Some(value.to_string()),
+            "Icon" => icon = Some(value.to_string()),
             "Type" => kind = Some(value),
             "Hidden" => hidden = value.eq_ignore_ascii_case("true"),
             "NoDisplay" => no_display = value.eq_ignore_ascii_case("true"),
@@ -127,6 +130,7 @@ fn read_app(path: PathBuf) -> Option<App> {
     let name = name.filter(|s| !s.trim().is_empty())?;
     Some(App {
         detail: comment.filter(|s| !s.trim().is_empty()).unwrap_or_default(),
+        icon: icon.filter(|s| !s.trim().is_empty()),
         name,
         desktop_file: path,
     })
@@ -151,18 +155,39 @@ mod tests {
         let visible = base.join("visible.desktop");
         fs::write(
             &visible,
-            "[Desktop Entry]\nType=Application\nName=Editor\nComment=Text editor\nExec=editor\n",
+            "[Desktop Entry]\nType=Application\nName=Editor\nComment=Text editor\nIcon=accessories-text-editor\nExec=editor\n",
         )
         .unwrap();
         let app = read_app(visible.clone()).unwrap();
         assert_eq!(app.name, "Editor");
         assert_eq!(app.detail, "Text editor");
+        assert_eq!(app.icon.as_deref(), Some("accessories-text-editor"));
         fs::write(
             &visible,
             "[Desktop Entry]\nType=Application\nName=Editor\nHidden=true\n",
         )
         .unwrap();
         assert!(read_app(visible).is_none());
+        let _ = fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn icon_is_optional_and_read_only_from_desktop_entry() {
+        let base = env::temp_dir().join(format!("nido-app-icon-test-{}", std::process::id()));
+        fs::create_dir_all(&base).unwrap();
+        let path = base.join("icon.desktop");
+        fs::write(
+            &path,
+            "[Desktop Entry]\nType=Application\nName=Editor\n[Desktop Action New]\nIcon=wrong-section\n",
+        )
+        .unwrap();
+        assert_eq!(read_app(path.clone()).unwrap().icon, None);
+        fs::write(
+            &path,
+            "[Desktop Entry]\nType=Application\nName=Editor\nIcon=editor\n",
+        )
+        .unwrap();
+        assert_eq!(read_app(path).unwrap().icon.as_deref(), Some("editor"));
         let _ = fs::remove_dir_all(base);
     }
 }

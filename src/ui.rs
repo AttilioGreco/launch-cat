@@ -1,11 +1,7 @@
+use crate::theme::Theme;
 use eframe::egui::{
     self, Align, Color32, CornerRadius, FontId, Key, Layout, RichText, Stroke, Vec2,
 };
-
-const BG: Color32 = Color32::from_rgb(18, 20, 25);
-const PANEL: Color32 = Color32::from_rgb(25, 28, 35);
-const MUTED: Color32 = Color32::from_rgb(144, 153, 169);
-const ACCENT: Color32 = Color32::from_rgb(126, 181, 255);
 
 /// Show the application or project picker and return the selected source index.
 pub fn choose(projects: bool, items: Vec<crate::Item>) -> Result<Option<usize>, String> {
@@ -37,8 +33,10 @@ pub fn choose(projects: bool, items: Vec<crate::Item>) -> Result<Option<usize>, 
 struct Launcher {
     projects: bool,
     items: Vec<crate::Item>,
+    icons: crate::icons::Icons,
     query: String,
     selected: usize,
+    theme: Theme,
     sender: std::sync::mpsc::Sender<Option<usize>>,
     sent: bool,
 }
@@ -52,8 +50,10 @@ impl Launcher {
         Self {
             projects,
             items,
+            icons: crate::icons::Icons::default(),
             query: String::new(),
             selected: 0,
+            theme: Theme::load(),
             sender,
             sent: false,
         }
@@ -93,40 +93,36 @@ impl Launcher {
 impl eframe::App for Launcher {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        let rows = self.matches();
-        self.selected = self.selected.min(rows.len().saturating_sub(1));
+        let theme = self.theme;
         if ctx.input(|i| i.key_pressed(Key::Escape)) {
             self.finish(None, &ctx);
             return;
         }
-        if ctx.input(|i| i.key_pressed(Key::ArrowDown)) && !rows.is_empty() {
-            self.selected = (self.selected + 1).min(rows.len() - 1);
-        }
-        if ctx.input(|i| i.key_pressed(Key::ArrowUp)) {
-            self.selected = self.selected.saturating_sub(1);
-        }
-        if ctx.input(|i| i.key_pressed(Key::Enter))
-            && let Some((index, _)) = rows.get(self.selected)
-        {
-            self.finish(Some(*index), &ctx);
-            return;
-        }
-
         let visuals = ctx.style_of(egui::Theme::Dark).visuals.clone();
         ctx.set_visuals(egui::Visuals {
-            panel_fill: BG,
-            window_fill: PANEL,
-            override_text_color: Some(Color32::from_rgb(232, 236, 244)),
+            panel_fill: theme.background,
+            window_fill: theme.surface,
+            override_text_color: Some(theme.text),
+            extreme_bg_color: theme.surface,
+            selection: egui::style::Selection {
+                bg_fill: theme.accent.gamma_multiply(0.35),
+                stroke: Stroke::new(1.0, theme.accent),
+            },
             ..visuals
         });
         egui::CentralPanel::default()
-            .frame(egui::Frame::NONE.fill(BG).inner_margin(22))
+            .frame(egui::Frame::NONE.fill(theme.background).inner_margin(22))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new(if self.projects { "◈" } else { "⌕" })
-                            .size(25.0)
-                            .color(ACCENT),
+                    icon(
+                        ui,
+                        if self.projects {
+                            Icon::Projects
+                        } else {
+                            Icon::Apps
+                        },
+                        24.0,
+                        theme.accent,
                     );
                     ui.vertical(|ui| {
                         ui.label(
@@ -138,14 +134,17 @@ impl eframe::App for Launcher {
                             .font(FontId::proportional(20.0))
                             .strong(),
                         );
-                        ui.label(RichText::new("Nido launcher").size(11.0).color(MUTED));
+                        ui.label(RichText::new("Nido launcher").size(11.0).color(theme.muted));
                     });
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.label(
-                            RichText::new("ESC  chiudi     ↑ ↓  seleziona     ↵  apri")
-                                .size(11.0)
-                                .color(MUTED),
-                        );
+                        ui.label(RichText::new("apri").size(11.0).color(theme.muted));
+                        icon(ui, Icon::Enter, 16.0, theme.muted);
+                        ui.add_space(5.0);
+                        ui.label(RichText::new("seleziona").size(11.0).color(theme.muted));
+                        icon(ui, Icon::Down, 16.0, theme.muted);
+                        icon(ui, Icon::Up, 16.0, theme.muted);
+                        ui.add_space(5.0);
+                        ui.label(RichText::new("ESC  chiudi").size(11.0).color(theme.muted));
                     });
                 });
                 ui.add_space(18.0);
@@ -157,8 +156,31 @@ impl eframe::App for Launcher {
                         } else {
                             "Cerca un'applicazione…"
                         })
-                        .font(FontId::proportional(16.0)),
+                        .font(FontId::proportional(16.0))
+                        .align(egui::Align2::LEFT_CENTER)
+                        .margin(egui::Margin::symmetric(12, 0)),
                 );
+                if response.changed() {
+                    self.selected = 0;
+                }
+                let rows = self.matches();
+                self.selected = self.selected.min(rows.len().saturating_sub(1));
+                let moved_down = ctx.input(|i| i.key_pressed(Key::ArrowDown));
+                let moved_up = ctx.input(|i| i.key_pressed(Key::ArrowUp));
+                if moved_down && !rows.is_empty() {
+                    self.selected = (self.selected + 1).min(rows.len() - 1);
+                }
+                if moved_up {
+                    self.selected = self.selected.saturating_sub(1);
+                }
+                let scroll_selected = response.changed() || moved_down || moved_up;
+                if ctx.input(|i| i.key_pressed(Key::Enter))
+                    && let Some((index, _)) = rows.get(self.selected)
+                {
+                    self.finish(Some(*index), &ctx);
+                    return;
+                }
+
                 if self.query.is_empty() {
                     response.request_focus();
                 }
@@ -186,7 +208,7 @@ impl eframe::App for Launcher {
                                             ui.label(
                                                 RichText::new("Nessun risultato")
                                                     .size(15.0)
-                                                    .color(MUTED),
+                                                    .color(theme.muted),
                                             );
                                         });
                                     }
@@ -195,11 +217,11 @@ impl eframe::App for Launcher {
                                         let active = position == self.selected;
                                         let frame = if active {
                                             egui::Frame::new()
-                                                .fill(Color32::from_rgb(38, 48, 64))
-                                                .stroke(Stroke::new(1.0, ACCENT))
+                                                .fill(theme.elevated)
+                                                .stroke(Stroke::new(1.0, theme.accent))
                                         } else {
                                             egui::Frame::new()
-                                                .fill(PANEL)
+                                                .fill(theme.surface)
                                                 .stroke(Stroke::new(1.0, Color32::TRANSPARENT))
                                         };
                                         let response = frame
@@ -208,15 +230,21 @@ impl eframe::App for Launcher {
                                             .show(ui, |ui| {
                                                 ui.set_min_width((list_width - 26.0).max(120.0));
                                                 ui.horizontal(|ui| {
-                                                    ui.label(
-                                                        RichText::new(if self.projects {
-                                                            "▣"
-                                                        } else {
-                                                            "●"
-                                                        })
-                                                        .color(if active { ACCENT } else { MUTED })
-                                                        .size(15.0),
-                                                    );
+                                                    let color = if active {
+                                                        theme.accent
+                                                    } else {
+                                                        theme.muted
+                                                    };
+                                                    if self.projects {
+                                                        icon(ui, Icon::ProjectRow, 17.0, color);
+                                                    } else {
+                                                        app_icon(
+                                                            ui,
+                                                            &mut self.icons,
+                                                            item.icon.as_deref(),
+                                                            color,
+                                                        );
+                                                    }
                                                     ui.vertical(|ui| {
                                                         ui.label(
                                                             RichText::new(&item.name)
@@ -227,7 +255,7 @@ impl eframe::App for Launcher {
                                                             ui.label(
                                                                 RichText::new(&item.detail)
                                                                     .size(11.0)
-                                                                    .color(MUTED),
+                                                                    .color(theme.muted),
                                                             );
                                                         }
                                                     });
@@ -235,7 +263,7 @@ impl eframe::App for Launcher {
                                             })
                                             .response
                                             .interact(egui::Sense::click());
-                                        if position == self.selected {
+                                        if position == self.selected && scroll_selected {
                                             response.scroll_to_me(Some(Align::Center));
                                         }
                                         if response.clicked() {
@@ -255,8 +283,8 @@ impl eframe::App for Launcher {
                             Layout::top_down(Align::Min),
                             |ui| {
                                 egui::Frame::new()
-                                    .fill(PANEL)
-                                    .stroke(Stroke::new(1.0, Color32::from_rgb(43, 48, 58)))
+                                    .fill(theme.surface)
+                                    .stroke(Stroke::new(1.0, theme.border))
                                     .corner_radius(CornerRadius::same(10))
                                     .inner_margin(14)
                                     .show(ui, |ui| {
@@ -264,13 +292,13 @@ impl eframe::App for Launcher {
                                             RichText::new("ANTEPRIMA LAYOUT")
                                                 .size(10.0)
                                                 .strong()
-                                                .color(MUTED),
+                                                .color(theme.muted),
                                         );
                                         ui.add_space(12.0);
                                         let preview = ui
                                             .available_size_before_wrap()
                                             .x
-                                            .min(ui.available_size_before_wrap().y)
+                                            .min(ui.available_size_before_wrap().y - 64.0)
                                             .max(100.0);
                                         let (rect, _) = ui.allocate_exact_size(
                                             Vec2::new(ui.available_width(), preview),
@@ -278,12 +306,12 @@ impl eframe::App for Launcher {
                                         );
                                         if let Some((index, _)) = rows.get(self.selected) {
                                             if let Some(layout) = &self.items[*index].layout {
-                                                paint_layout(ui, layout, rect, 0);
+                                                paint_layout(ui, theme, layout, rect, 0);
                                             } else {
-                                                placeholder(ui, rect, "Nessun layout");
+                                                placeholder(ui, theme, rect, "Nessun layout");
                                             }
                                         } else {
-                                            placeholder(ui, rect, "Seleziona un progetto");
+                                            placeholder(ui, theme, rect, "Seleziona un progetto");
                                         }
                                         ui.add_space(10.0);
                                         if let Some((index, _)) = rows.get(self.selected) {
@@ -295,7 +323,7 @@ impl eframe::App for Launcher {
                                             ui.label(
                                                 RichText::new(&self.items[*index].detail)
                                                     .size(10.0)
-                                                    .color(MUTED),
+                                                    .color(theme.muted),
                                             );
                                         }
                                     });
@@ -304,6 +332,114 @@ impl eframe::App for Launcher {
                     }
                 });
             });
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Icon {
+    Apps,
+    Projects,
+    AppRow,
+    ProjectRow,
+    Up,
+    Down,
+    Enter,
+}
+
+/// Paint compact Lucide-like outline icons so the launcher does not depend on
+/// platform font coverage for its navigation and item marks.
+fn icon(ui: &mut egui::Ui, kind: Icon, size: f32, color: Color32) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), egui::Sense::hover());
+    paint_icon(ui, rect, kind, color);
+}
+
+fn app_icon(
+    ui: &mut egui::Ui,
+    icons: &mut crate::icons::Icons,
+    name: Option<&str>,
+    color: Color32,
+) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(28.0), egui::Sense::hover());
+    if !ui.is_rect_visible(rect) {
+        return;
+    }
+    if let Some(texture) = name.and_then(|name| icons.texture(ui.ctx(), name)) {
+        ui.painter().image(
+            texture,
+            rect,
+            egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
+            Color32::WHITE,
+        );
+    } else {
+        paint_icon(ui, rect, Icon::AppRow, color);
+    }
+}
+
+fn paint_icon(ui: &egui::Ui, rect: egui::Rect, kind: Icon, color: Color32) {
+    let size = rect.width();
+    let p = ui.painter();
+    let side = size * 0.72;
+    let r = egui::Rect::from_center_size(rect.center(), Vec2::splat(side));
+    let stroke = Stroke::new((size / 13.0).clamp(1.15, 1.8), color);
+    let line = |a: egui::Pos2, b: egui::Pos2| p.line_segment([a, b], stroke);
+    let point = |x: f32, y: f32| egui::pos2(r.left() + side * x, r.top() + side * y);
+    match kind {
+        Icon::Apps => {
+            let gap = side * 0.13;
+            let cell = (side - gap) / 2.0;
+            for row in 0..2 {
+                for col in 0..2 {
+                    let min = egui::pos2(
+                        r.left() + col as f32 * (cell + gap),
+                        r.top() + row as f32 * (cell + gap),
+                    );
+                    p.rect_stroke(
+                        egui::Rect::from_min_size(min, Vec2::splat(cell)),
+                        2.0,
+                        stroke,
+                        egui::StrokeKind::Inside,
+                    );
+                }
+            }
+        }
+        Icon::Projects => {
+            let top = point(0.12, 0.28);
+            let right = point(0.88, 0.78);
+            let folder = egui::Rect::from_min_max(top, right);
+            p.rect_stroke(folder, 2.0, stroke, egui::StrokeKind::Inside);
+            line(point(0.12, 0.39), point(0.88, 0.39));
+            line(point(0.33, 0.28), point(0.42, 0.16));
+            line(point(0.42, 0.16), point(0.66, 0.16));
+            line(point(0.66, 0.16), point(0.75, 0.28));
+        }
+        Icon::AppRow => {
+            p.rect_stroke(r, 2.5, stroke, egui::StrokeKind::Inside);
+            line(point(0.12, 0.32), point(0.88, 0.32));
+            for x in [0.23, 0.39, 0.55] {
+                p.circle_filled(point(x, 0.21), stroke.width * 0.7, color);
+            }
+        }
+        Icon::ProjectRow => {
+            p.rect_stroke(r, 2.0, stroke, egui::StrokeKind::Inside);
+            line(point(0.12, 0.35), point(0.88, 0.35));
+            line(point(0.24, 0.52), point(0.76, 0.52));
+            line(point(0.24, 0.68), point(0.63, 0.68));
+        }
+        Icon::Up | Icon::Down => {
+            let (a, b, c) = if matches!(kind, Icon::Up) {
+                (point(0.22, 0.62), point(0.5, 0.34), point(0.78, 0.62))
+            } else {
+                (point(0.22, 0.38), point(0.5, 0.66), point(0.78, 0.38))
+            };
+            line(a, b);
+            line(b, c);
+        }
+        Icon::Enter => {
+            line(point(0.82, 0.25), point(0.82, 0.72));
+            line(point(0.82, 0.72), point(0.22, 0.72));
+            line(point(0.42, 0.49), point(0.19, 0.72));
+            line(point(0.19, 0.72), point(0.42, 0.94));
+        }
     }
 }
 
@@ -335,31 +471,36 @@ fn fuzzy_score(query: &str, text: &str) -> Option<i32> {
     Some(score - text.len().min(i32::MAX as usize) as i32 / 20)
 }
 
-fn placeholder(ui: &egui::Ui, rect: egui::Rect, text: &str) {
-    ui.painter()
-        .rect_filled(rect, 7.0, Color32::from_rgb(20, 23, 29));
+fn placeholder(ui: &egui::Ui, theme: Theme, rect: egui::Rect, text: &str) {
+    ui.painter().rect_filled(rect, 7.0, theme.background);
     ui.painter().text(
         rect.center(),
         egui::Align2::CENTER_CENTER,
         text,
         FontId::proportional(11.0),
-        MUTED,
+        theme.muted,
     );
 }
 
-fn paint_layout(ui: &egui::Ui, layout: &crate::projects::Layout, rect: egui::Rect, depth: usize) {
+fn paint_layout(
+    ui: &egui::Ui,
+    theme: Theme,
+    layout: &crate::projects::Layout,
+    rect: egui::Rect,
+    depth: usize,
+) {
     let painter = ui.painter();
     if depth > 12 {
-        placeholder(ui, rect, "…");
+        placeholder(ui, theme, rect, "…");
         return;
     }
     match layout {
         crate::projects::Layout::Leaf(name) => {
-            painter.rect_filled(rect, 6.0, Color32::from_rgb(41, 58, 79));
+            painter.rect_filled(rect, 6.0, theme.elevated);
             painter.rect_stroke(
                 rect,
                 6.0,
-                Stroke::new(1.0, Color32::from_rgb(82, 119, 160)),
+                Stroke::new(1.0, theme.accent.gamma_multiply(0.6)),
                 egui::StrokeKind::Inside,
             );
             painter.text(
@@ -367,7 +508,7 @@ fn paint_layout(ui: &egui::Ui, layout: &crate::projects::Layout, rect: egui::Rec
                 egui::Align2::CENTER_CENTER,
                 name,
                 FontId::proportional(11.0),
-                Color32::from_rgb(218, 231, 248),
+                theme.text,
             );
         }
         crate::projects::Layout::Split {
@@ -391,8 +532,8 @@ fn paint_layout(ui: &egui::Ui, layout: &crate::projects::Layout, rect: egui::Rec
                     egui::Rect::from_min_max(egui::pos2(rect.left(), cut + gap), rect.max),
                 )
             };
-            paint_layout(ui, first, a, depth + 1);
-            paint_layout(ui, second, b, depth + 1);
+            paint_layout(ui, theme, first, a, depth + 1);
+            paint_layout(ui, theme, second, b, depth + 1);
         }
     }
 }
