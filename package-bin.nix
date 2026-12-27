@@ -4,10 +4,10 @@ let
   libraries = [ libGL wayland libxkbcommon libx11 ];
 in stdenv.mkDerivation rec {
   pname = "nido-bin";
-  version = "0.1.0";
+  version = "0.2.0";
   src = fetchurl {
     url = "https://github.com/AttilioGreco/nido/releases/download/v${version}/nido-${version}-linux-x86_64.tar.gz";
-    hash = "sha256-gRH/8tOGdNLudWNdhrFZzFtDobnriNrHxCUZEk5z3+E=";
+    hash = "sha256-DEsYnajGP1wo952kLJbTtxm6iohsaJvBApNrrm++dmI=";
   };
   sourceRoot = ".";
   nativeBuildInputs = [ autoPatchelfHook makeWrapper ];
