@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-27
+
 - Aggiunti `nido --version`, `-V` e l'aiuto da terminale.
 - Aggiunti i controlli CI e la pubblicazione automatica del pacchetto Linux x86_64.
 - Le applicazioni mostrano la propria icona.
