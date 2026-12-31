@@ -6,7 +6,7 @@ in stdenv.mkDerivation rec {
   pname = "launch-cat-bin";
   version = "0.2.0";
   src = fetchurl {
-    url = "https://github.com/AttilioGreco/nido/releases/download/v${version}/launch-cat-${version}-linux-x86_64.tar.gz";
+    url = "https://github.com/AttilioGreco/launch-cat/releases/download/v${version}/launch-cat-${version}-linux-x86_64.tar.gz";
     hash = "sha256-DEsYnajGP1wo952kLJbTtxm6iohsaJvBApNrrm++dmI=";
   };
   sourceRoot = ".";
@@ -26,7 +26,7 @@ in stdenv.mkDerivation rec {
   '';
   meta = {
     description = "launch-cat for MangoWM, prebuilt release";
-    homepage = "https://github.com/AttilioGreco/nido";
+    homepage = "https://github.com/AttilioGreco/launch-cat";
     mainProgram = "launch-cat";
     platforms = [ "x86_64-linux" ];
   };

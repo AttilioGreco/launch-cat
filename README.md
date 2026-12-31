@@ -5,11 +5,11 @@ Launcher Rust ed egui per MangoWM. Richiede Linux x86_64 e una sessione MangoWM.
 ## Pacchetto precompilato
 
 ```sh
-nix run github:AttilioGreco/nido#launch-cat-bin -- apps
-nix build github:AttilioGreco/nido#launch-cat-bin
+nix run github:AttilioGreco/launch-cat#launch-cat-bin -- apps
+nix build github:AttilioGreco/launch-cat#launch-cat-bin
 ```
 
-Per Home Manager aggiungere `inputs.launch-cat.packages.${pkgs.stdenv.hostPlatform.system}.launch-cat-bin` a `home.packages` dopo aver dichiarato l'input flake `github:AttilioGreco/nido`. Il pacchetto di default compila dai sorgenti. Il tarball Linux x86_64 richiede glibc 2.43 o successiva, libgcc, Wayland, xkbcommon e OpenGL. Il pacchetto Nix include le dipendenze runtime.
+Per Home Manager aggiungere `inputs.launch-cat.packages.${pkgs.stdenv.hostPlatform.system}.launch-cat-bin` a `home.packages` dopo aver dichiarato l'input flake `github:AttilioGreco/launch-cat`. Il pacchetto di default compila dai sorgenti. Il tarball Linux x86_64 richiede glibc 2.43 o successiva, libgcc, Wayland, xkbcommon e OpenGL. Il pacchetto Nix include le dipendenze runtime.
 
 ## Tema
 
