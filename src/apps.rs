@@ -150,7 +150,7 @@ mod tests {
 
     #[test]
     fn parses_application_and_filters_hidden_entries() {
-        let base = env::temp_dir().join(format!("nido-app-test-{}", std::process::id()));
+        let base = env::temp_dir().join(format!("launch-cat-app-test-{}", std::process::id()));
         fs::create_dir_all(&base).unwrap();
         let visible = base.join("visible.desktop");
         fs::write(
@@ -173,7 +173,7 @@ mod tests {
 
     #[test]
     fn icon_is_optional_and_read_only_from_desktop_entry() {
-        let base = env::temp_dir().join(format!("nido-app-icon-test-{}", std::process::id()));
+        let base = env::temp_dir().join(format!("launch-cat-app-icon-test-{}", std::process::id()));
         fs::create_dir_all(&base).unwrap();
         let path = base.join("icon.desktop");
         fs::write(

@@ -16,9 +16,9 @@ pub struct Item {
 fn run() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
-        Some("--version" | "-V") => println!("nido {}", env!("CARGO_PKG_VERSION")),
+        Some("--version" | "-V") => println!("launch-cat {}", env!("CARGO_PKG_VERSION")),
         Some("--help" | "-h") => println!(
-            "nido apps | projects | list | allow [DIR] | open [DIR] | daemon | watch --json | --version"
+            "launch-cat apps | projects | list | allow [DIR] | open [DIR] | daemon | watch --json | --version"
         ),
         Some("apps") => {
             let apps = apps::discover();
@@ -69,7 +69,7 @@ fn run() -> Result<()> {
         Some("watch") => session::watch()?,
         _ => {
             return Err(
-                "nido apps | projects | list | allow [DIR] | open [DIR] | daemon | watch --json"
+                "launch-cat apps | projects | list | allow [DIR] | open [DIR] | daemon | watch --json"
                     .into(),
             );
         }
@@ -78,13 +78,13 @@ fn run() -> Result<()> {
 }
 fn main() {
     if let Err(err) = run() {
-        eprintln!("Nido: {err}");
+        eprintln!("launch-cat: {err}");
         if matches!(
             std::env::args().nth(1).as_deref(),
             Some("projects" | "apps")
         ) {
             let _ = std::process::Command::new("notify-send")
-                .args(["Nido", &err])
+                .args(["launch-cat", &err])
                 .status();
         }
         std::process::exit(1)

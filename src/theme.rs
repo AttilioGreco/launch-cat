@@ -1,5 +1,5 @@
-//! Colours come from `~/.config/nido/theme.json`, or from the file shared by
-//! the desktop apps, `~/.config/desktop-theme.json`. Missing keys keep Nido's
+//! Colours come from `~/.config/launch-cat/theme.json`, or from the file shared by
+//! the desktop apps, `~/.config/desktop-theme.json`. Missing keys keep launch-cat's
 //! own colours, unknown keys are ignored.
 use eframe::egui::Color32;
 use std::path::PathBuf;
@@ -40,19 +40,19 @@ impl Theme {
             return Self::default();
         };
         for path in [
-            config.join("nido/theme.json"),
+            config.join("launch-cat/theme.json"),
             config.join("desktop-theme.json"),
         ] {
             match std::fs::read_to_string(&path) {
                 Ok(text) => {
                     let (theme, problems) = Self::parse(&text);
                     for problem in problems {
-                        eprintln!("Nido: {}: {problem}", path.display());
+                        eprintln!("launch-cat: {}: {problem}", path.display());
                     }
                     return theme;
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                Err(e) => eprintln!("Nido: {}: {e}", path.display()),
+                Err(e) => eprintln!("launch-cat: {}: {e}", path.display()),
             }
         }
         Self::default()

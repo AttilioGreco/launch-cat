@@ -3,7 +3,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-const CONFIG: &str = ".workspacerc.toml";
+const CONFIG: &str = ".workspace.toml";
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Layout {
@@ -181,13 +181,16 @@ fn approval_path(dir: &Path) -> Option<PathBuf> {
     let root = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
-    Some(root.join("nido/approved").join(fingerprint(dir, b"path")))
+    Some(
+        root.join("launch-cat/approved")
+            .join(fingerprint(dir, b"path")),
+    )
 }
 
-/// Recursively discover valid project files under NIDO_PROJECTS_DIRS (colon separated),
+/// Recursively discover valid project files under LAUNCH_CAT_PROJECTS_DIRS (colon separated),
 /// falling back to the user's home directory. Scanning only reads and parses configuration.
 pub fn discover() -> Vec<Project> {
-    let roots: Vec<PathBuf> = std::env::var_os("NIDO_PROJECTS_DIRS")
+    let roots: Vec<PathBuf> = std::env::var_os("LAUNCH_CAT_PROJECTS_DIRS")
         .map(|v| std::env::split_paths(&v).collect::<Vec<PathBuf>>())
         .filter(|v| !v.is_empty())
         .unwrap_or_else(|| {
@@ -268,7 +271,7 @@ mod tests {
     use super::*;
     fn fixture() -> PathBuf {
         let p = std::env::temp_dir().join(format!(
-            "nido-project-test-{}-{:?}",
+            "launch-cat-project-test-{}-{:?}",
             std::process::id(),
             std::thread::current().id()
         ));

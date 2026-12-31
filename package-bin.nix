@@ -3,10 +3,10 @@
 let
   libraries = [ libGL wayland libxkbcommon libx11 ];
 in stdenv.mkDerivation rec {
-  pname = "nido-bin";
+  pname = "launch-cat-bin";
   version = "0.2.0";
   src = fetchurl {
-    url = "https://github.com/AttilioGreco/nido/releases/download/v${version}/nido-${version}-linux-x86_64.tar.gz";
+    url = "https://github.com/AttilioGreco/nido/releases/download/v${version}/launch-cat-${version}-linux-x86_64.tar.gz";
     hash = "sha256-DEsYnajGP1wo952kLJbTtxm6iohsaJvBApNrrm++dmI=";
   };
   sourceRoot = ".";
@@ -14,20 +14,20 @@ in stdenv.mkDerivation rec {
   buildInputs = [ stdenv.cc.cc.lib ] ++ libraries;
   installPhase = ''
     runHook preInstall
-    install -Dm755 nido "$out/bin/nido"
-    wrapProgram "$out/bin/nido" \
+    install -Dm755 launch-cat "$out/bin/launch-cat"
+    wrapProgram "$out/bin/launch-cat" \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath libraries} \
       --prefix PATH : ${lib.makeBinPath [ libnotify glib mango alacritty ]}
     runHook postInstall
   '';
   doInstallCheck = true;
   installCheckPhase = ''
-    NIDO_PROJECTS_DIRS="$TMPDIR/empty" "$out/bin/nido" list
+    LAUNCH_CAT_PROJECTS_DIRS="$TMPDIR/empty" "$out/bin/launch-cat" list
   '';
   meta = {
-    description = "Nido launcher for MangoWM, prebuilt release";
+    description = "launch-cat for MangoWM, prebuilt release";
     homepage = "https://github.com/AttilioGreco/nido";
-    mainProgram = "nido";
+    mainProgram = "launch-cat";
     platforms = [ "x86_64-linux" ];
   };
 }

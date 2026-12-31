@@ -17,11 +17,12 @@ fn err(e: impl ToString) -> String {
 fn socket() -> Result<PathBuf> {
     Ok(
         PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").ok_or("XDG_RUNTIME_DIR assente")?)
-            .join("nido.sock"),
+            .join("launch-cat.sock"),
     )
 }
 fn request(v: Value) -> Result<Value> {
-    let mut stream = UnixStream::connect(socket()?).map_err(|e| format!("nido daemon: {e}"))?;
+    let mut stream =
+        UnixStream::connect(socket()?).map_err(|e| format!("launch-cat daemon: {e}"))?;
     writeln!(stream, "{v}").map_err(err)?;
     let mut line = String::new();
     BufReader::new(stream).read_line(&mut line).map_err(err)?;
@@ -155,7 +156,7 @@ fn handle(v: Value, sessions: &mut Vec<Session>) -> Result<Value> {
         let p = projects::parse(Path::new(dir))?;
         if !p.trusted() {
             return Err(format!(
-                "Verifica .workspacerc.toml ed esegui nido allow in {}",
+                "Verifica .workspace.toml ed esegui launch-cat allow in {}",
                 p.dir.display()
             ));
         }

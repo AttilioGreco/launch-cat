@@ -7,13 +7,13 @@ use eframe::egui::{
 pub fn choose(projects: bool, items: Vec<crate::Item>) -> Result<Option<usize>, String> {
     let (sender, receiver) = std::sync::mpsc::channel();
     let title = if projects {
-        "Nido · Progetti"
+        "launch-cat · Progetti"
     } else {
-        "Nido · Applicazioni"
+        "launch-cat · Applicazioni"
     };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_app_id("nido")
+            .with_app_id("launch-cat")
             .with_title(title)
             .with_inner_size([760.0, 520.0])
             .with_min_inner_size([600.0, 400.0])
@@ -26,7 +26,7 @@ pub fn choose(projects: bool, items: Vec<crate::Item>) -> Result<Option<usize>, 
         options,
         Box::new(move |_cc| Ok(Box::new(Launcher::new(projects, items, sender)))),
     )
-    .map_err(|e| format!("could not open Nido launcher: {e}"))?;
+    .map_err(|e| format!("could not open launch-cat: {e}"))?;
     Ok(receiver.try_recv().ok().flatten())
 }
 
@@ -134,7 +134,7 @@ impl eframe::App for Launcher {
                             .font(FontId::proportional(20.0))
                             .strong(),
                         );
-                        ui.label(RichText::new("Nido launcher").size(11.0).color(theme.muted));
+                        ui.label(RichText::new("launch-cat").size(11.0).color(theme.muted));
                     });
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.label(RichText::new("apri").size(11.0).color(theme.muted));

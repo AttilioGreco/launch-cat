@@ -1,17 +1,17 @@
 {
-  description = "Nido · launcher per MangoWM";
+  description = "launch-cat · launcher per MangoWM";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   outputs = { nixpkgs, ... }:
     let
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
-      nido = pkgs.callPackage ./default.nix { };
+      launch-cat = pkgs.callPackage ./default.nix { };
     in {
-      packages.${system} = { inherit nido; default = nido; nido-bin = pkgs.callPackage ./package-bin.nix { }; };
+      packages.${system} = { inherit launch-cat; default = launch-cat; launch-cat-bin = pkgs.callPackage ./package-bin.nix { }; };
       devShells.${system}.default = pkgs.mkShell {
         packages = with pkgs; [ cargo cargo-release rustc rustfmt clippy just git gh jq glib libnotify alacritty mango ];
         LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (with pkgs; [ libGL wayland libxkbcommon libx11 ]);
-        NIDO_DEV_SHELL = "1";
+        LAUNCH_CAT_DEV_SHELL = "1";
       };
     };
 }

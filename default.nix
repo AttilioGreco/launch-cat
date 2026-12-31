@@ -11,7 +11,7 @@
 }:
 
 rustPlatform.buildRustPackage {
-  pname = "nido";
+  pname = "launch-cat";
   version = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).package.version;
   src = lib.cleanSourceWith {
     src = ./.;
@@ -23,13 +23,13 @@ rustPlatform.buildRustPackage {
   nativeBuildInputs = [ makeWrapper ];
   buildInputs = [ libGL wayland libxkbcommon libx11 ];
   postFixup = ''
-    wrapProgram $out/bin/nido \
+    wrapProgram $out/bin/launch-cat \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ libGL wayland libxkbcommon libx11 ]} \
       --prefix PATH : ${lib.makeBinPath [ libnotify glib mango alacritty ]}
   '';
   meta = {
     description = "Application and project launcher for MangoWM";
-    mainProgram = "nido";
+    mainProgram = "launch-cat";
     platforms = lib.platforms.linux;
   };
 }

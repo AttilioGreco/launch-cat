@@ -67,7 +67,7 @@ mod tests {
     use super::*;
     #[test]
     fn loads_absolute_icons_and_rejects_broken_files() {
-        let path = std::env::temp_dir().join(format!("nido-icon-{}.svg", std::process::id()));
+        let path = std::env::temp_dir().join(format!("launch-cat-icon-{}.svg", std::process::id()));
         std::fs::write(&path, r#"<svg xmlns="http://www.w3.org/2000/svg" width="32" height="16"><rect width="32" height="16" fill="red"/></svg>"#).unwrap();
         let image = load(&resolve(path.to_str().unwrap()).unwrap()).unwrap();
         assert_eq!(image.pixels()[0].a(), 0);

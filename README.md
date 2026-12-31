@@ -1,19 +1,19 @@
-# Nido
+# launch-cat
 
 Launcher Rust ed egui per MangoWM. Richiede Linux x86_64 e una sessione MangoWM.
 
 ## Pacchetto precompilato
 
 ```sh
-nix run github:AttilioGreco/nido#nido-bin -- apps
-nix build github:AttilioGreco/nido#nido-bin
+nix run github:AttilioGreco/nido#launch-cat-bin -- apps
+nix build github:AttilioGreco/nido#launch-cat-bin
 ```
 
-Per Home Manager aggiungere `inputs.nido.packages.${pkgs.stdenv.hostPlatform.system}.nido-bin` a `home.packages` dopo aver dichiarato l'input flake `github:AttilioGreco/nido`. Il pacchetto di default compila dai sorgenti. Il tarball Linux x86_64 richiede glibc 2.43 o successiva, libgcc, Wayland, xkbcommon e OpenGL. Il pacchetto Nix include le dipendenze runtime.
+Per Home Manager aggiungere `inputs.launch-cat.packages.${pkgs.stdenv.hostPlatform.system}.launch-cat-bin` a `home.packages` dopo aver dichiarato l'input flake `github:AttilioGreco/nido`. Il pacchetto di default compila dai sorgenti. Il tarball Linux x86_64 richiede glibc 2.43 o successiva, libgcc, Wayland, xkbcommon e OpenGL. Il pacchetto Nix include le dipendenze runtime.
 
 ## Tema
 
-Nido legge i colori da `~/.config/nido/theme.json`; se non c'è, da `~/.config/desktop-theme.json`, comune alle altre applicazioni. Le chiavi mancanti mantengono i colori predefiniti.
+launch-cat legge i colori da `~/.config/launch-cat/theme.json`; se non c'è, da `~/.config/desktop-theme.json`, comune alle altre applicazioni. Le chiavi mancanti mantengono i colori predefiniti.
 
 ```json
 { "colors": { "background": "#18181a", "surface": "#202023", "elevated": "#3a3a3f", "border": "#3a3a3f", "text": "#e6e6ea", "muted": "#b4b4bb", "accent": "#d8d8de" } }
@@ -28,7 +28,7 @@ just dev           # Applicazioni
 just dev projects  # Progetti
 ```
 
-La ricetta attiva automaticamente la shell Nix di Nido. Se è già attiva, usa direttamente Cargo. Per eseguire i controlli manuali usa la stessa shell.
+La ricetta attiva automaticamente la shell Nix di launch-cat. Se è già attiva, usa direttamente Cargo. Per eseguire i controlli manuali usa la stessa shell.
 
 ```sh
 nix develop
@@ -43,25 +43,25 @@ Il test di sessione usa un socket temporaneo e simula mmsg e Alacritty.
 
 ```sh
 mkdir -p ~/.local/share
-nix build .#nido-bin --out-link ~/.local/share/nido
-~/.local/share/nido/bin/nido apps
+nix build .#launch-cat-bin --out-link ~/.local/share/launch-cat
+~/.local/share/launch-cat/bin/launch-cat apps
 ```
 
-Il modulo MangoWM di nixOS avvia il servizio al login. Per provarlo manualmente avviare `nido daemon` nel terminale della sessione e usare un altro terminale per i comandi successivi. Dopo un aggiornamento riavviare il servizio utente.
+Il modulo MangoWM di nixOS avvia il servizio al login. Per provarlo manualmente avviare `launch-cat daemon` nel terminale della sessione e usare un altro terminale per i comandi successivi. Dopo un aggiornamento riavviare il servizio utente.
 
 ## Progetti
 
-Adattare [l'esempio](examples/nixos.toml) e salvarlo come `.workspacerc.toml` nella radice del progetto. Leggere i comandi prima di autorizzarli.
+Adattare [l'esempio](examples/nixos.toml) e salvarlo come `.workspace.toml` nella radice del progetto. Leggere i comandi prima di autorizzarli.
 
 ```sh
-nido list
-nido allow /percorso/progetto
-nido open /percorso/progetto
-nido projects
-nido watch --json
+launch-cat list
+launch-cat allow /percorso/progetto
+launch-cat open /percorso/progetto
+launch-cat projects
+launch-cat watch --json
 ```
 
-Usare il percorso completo del binario se assente dal PATH. La ricerca parte da ~/Develop, ~/Develop_tmp e ~/Work (tre livelli). Per cambiarli impostare NIDO_PROJECTS_DIRS con percorsi separati da due punti. Ogni modifica al file richiede una nuova autorizzazione.
+Usare il percorso completo del binario se assente dal PATH. La ricerca parte da ~/Develop, ~/Develop_tmp e ~/Work (tre livelli). Per cambiarli impostare LAUNCH_CAT_PROJECTS_DIRS con percorsi separati da due punti. Ogni modifica al file richiede una nuova autorizzazione.
 
 ## Limiti del prototipo
 
@@ -77,7 +77,7 @@ Da `main` pulito, con il remoto `origin` configurato per il push, eseguire `nix 
 | Comando | Risultato |
 |---|---|
 | `just version` | Versione di Cargo.toml |
-| `nido --version` o `nido -V` | Versione compilata nel binario |
+| `launch-cat --version` o `launch-cat -V` | Versione compilata nel binario |
 | `just check` | Formattazione, Clippy, test, build e sessione simulata |
 | `just release-check` | Simulazione della prossima patch |
 | `just release` | Prossima patch, con conferma |
