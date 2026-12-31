@@ -1,4 +1,6 @@
 mod apps;
+mod config;
+mod hooks;
 mod icons;
 mod projects;
 mod session;
@@ -36,7 +38,7 @@ fn run() -> Result<()> {
             }
         }
         Some("projects") => {
-            let projects = projects::discover();
+            let projects = projects::discover(&config::Config::load()?);
             let items = projects
                 .iter()
                 .map(|p| Item {
@@ -59,7 +61,7 @@ fn run() -> Result<()> {
             }
         }
         Some("list") => {
-            for p in projects::discover() {
+            for p in projects::discover(&config::Config::load()?) {
                 println!("{}\t{}\t{}", p.name, p.dir.display(), p.trusted())
             }
         }

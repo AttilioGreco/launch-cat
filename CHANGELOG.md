@@ -3,6 +3,10 @@
 ## Unreleased
 
 - Nido ora si chiama `launch-cat`: cambiano comando, pacchetti Nix, app_id, `~/.config/launch-cat`, `LAUNCH_CAT_PROJECTS_DIRS` e il file di progetto, ora `.workspace.toml`. I vecchi nomi non vengono letti e i progetti vanno riautorizzati.
+- Ogni repository Git è un progetto, anche senza `.workspace.toml`.
+- Template per tipo di progetto: alla prima apertura creano i file mancanti.
+- Hook eseguiti mentre un progetto ha il focus, per esempio per contare le ore con `trak`.
+- `project.name` è facoltativo e `project.tag` sceglie il tag preferito.
 
 ## 0.2.0 - 2026-12-27
 

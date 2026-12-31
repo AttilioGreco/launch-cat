@@ -8,6 +8,7 @@
 , libnotify, glib
 , mango
 , alacritty
+, swayidle
 }:
 
 rustPlatform.buildRustPackage {
@@ -25,7 +26,7 @@ rustPlatform.buildRustPackage {
   postFixup = ''
     wrapProgram $out/bin/launch-cat \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ libGL wayland libxkbcommon libx11 ]} \
-      --prefix PATH : ${lib.makeBinPath [ libnotify glib mango alacritty ]}
+      --prefix PATH : ${lib.makeBinPath [ libnotify glib mango alacritty swayidle ]}
   '';
   meta = {
     description = "Application and project launcher for MangoWM";

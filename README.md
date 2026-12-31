@@ -37,7 +37,7 @@ cargo test --locked
 bash tests/session.sh
 ```
 
-Il test di sessione usa un socket temporaneo e simula mmsg e Alacritty.
+Il test di sessione usa un socket temporaneo e simula mmsg, Alacritty e swayidle.
 
 ## Installazione locale per Home Manager
 
@@ -51,7 +51,9 @@ Il modulo MangoWM di nixOS avvia il servizio al login. Per provarlo manualmente 
 
 ## Progetti
 
-Adattare [l'esempio](examples/nixos.toml) e salvarlo come `.workspace.toml` nella radice del progetto. Leggere i comandi prima di autorizzarli.
+È un progetto ogni cartella con un `.git` o un `.workspace.toml`. La ricerca parte da ~/Develop, ~/Develop_tmp e ~/Work (tre livelli); per cambiarli impostare LAUNCH_CAT_PROJECTS_DIRS con percorsi separati da due punti. I sottomoduli, `node_modules` e `target` sono esclusi.
+
+`.workspace.toml` descrive finestre e layout ([esempio](examples/nixos.toml)). `project.name` vale di default il nome della cartella; `project.tag` (1–5) è il tag MangoWM preferito, usato se libero.
 
 ```sh
 launch-cat list
@@ -61,13 +63,31 @@ launch-cat projects
 launch-cat watch --json
 ```
 
-Usare il percorso completo del binario se assente dal PATH. La ricerca parte da ~/Develop, ~/Develop_tmp e ~/Work (tre livelli). Per cambiarli impostare LAUNCH_CAT_PROJECTS_DIRS con percorsi separati da due punti. Ogni modifica al file richiede una nuova autorizzazione.
+Un `.workspace.toml` già presente va letto e autorizzato con `allow`, di nuovo a ogni modifica.
+
+### Template
+
+Alla prima apertura di un repository senza `.workspace.toml`, launch-cat crea i file del primo template che corrisponde. Non sovrascrive quelli esistenti. Il `.workspace.toml` creato così è già autorizzato; per `.envrc` serve comunque `direnv allow`. Senza template si apre un solo terminale e non viene creato nulla.
+
+I template si definiscono in `~/.config/launch-cat/config.toml`, con i sorgenti in `~/.config/launch-cat/templates/`. Possono creare qualsiasi file; se manca `.workspace.toml`, ne viene creato uno con un solo terminale. Per partire dagli esempi:
+
+```sh
+mkdir -p ~/.config/launch-cat
+cp -r examples/config.toml examples/templates ~/.config/launch-cat/
+```
+
+### Hook
+
+`[hooks]` esegue `active` nella cartella del progetto che ha il focus, subito e poi ogni `interval` secondi. Esegue `inactive` quando il focus passa altrove, la finestra si chiude o non c'è attività per `idle` secondi. L'inattività è rilevata da swayidle: se manca o termina, gli hook si fermano. Dopo una modifica agli hook riavviare il servizio.
+
+L'esempio invia le ore a Hours Bot con `trak`, che deve essere nel PATH del servizio. Il progetto va collegato una volta con `trak link` o `trak new-project`. I terminali senza comando sono esclusi perché li conta già `trak hook`; `shells = true` li include.
 
 ## Limiti del prototipo
 
 - Il selettore ricostruisce l'indice a ogni apertura. Il servizio serializza gli avvii e conserva le sessioni in memoria.
 - I tag 1–5 vengono cercati su HDMI-A-1 o sul primo monitor disponibile. Gli split seguono l'ordine dell'albero. I rapporti sono usati solo in anteprima.
 - Il rilevamento tramite PID è adatto a terminali separati. Applicazioni che riusano un processo o richiedono oltre tre secondi possono lasciare un avvio parziale.
+- Un comando lungo lasciato in una shell con `trak hook` continua a contare (al massimo due ore) anche mentre si lavora in un'altra finestra del progetto: in quel periodo le ore si sommano.
 - Il listener Eww controlla ogni secondo la finestra focalizzata. Dopo il riavvio del servizio le associazioni vanno perse.
 
 ## Release

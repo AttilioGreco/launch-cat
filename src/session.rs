@@ -1,5 +1,7 @@
 use crate::{
     Result,
+    config::Config,
+    hooks,
     projects::{self, Layout},
 };
 use serde_json::{Value, json};
@@ -62,10 +64,20 @@ struct Session {
     name: String,
     monitor: String,
     tag: u64,
-    pids: Vec<u32>,
+    windows: Vec<Opened>,
 }
-fn free_tag(tags: &Value, monitor: &str, sessions: &[Session]) -> Result<u64> {
-    tags["all_tags"]
+struct Opened {
+    pid: u32,
+    /// A terminal without a command.
+    shell: bool,
+}
+fn free_tag(
+    tags: &Value,
+    monitor: &str,
+    sessions: &[Session],
+    preferred: Option<u64>,
+) -> Result<u64> {
+    let free: Vec<u64> = tags["all_tags"]
         .as_array()
         .and_then(|a| a.iter().find(|o| o["monitor"] == monitor))
         .and_then(|o| o["tags"].as_array())
@@ -73,9 +85,13 @@ fn free_tag(tags: &Value, monitor: &str, sessions: &[Session]) -> Result<u64> {
         .iter()
         .filter(|t| t["client_count"] == 0)
         .filter_map(|t| t["index"].as_u64())
-        .find(|i| {
+        .filter(|i| {
             (1..=5).contains(i) && !sessions.iter().any(|s| s.monitor == monitor && s.tag == *i)
         })
+        .collect();
+    preferred
+        .filter(|tag| free.contains(tag))
+        .or_else(|| free.first().copied())
         .ok_or("Nessun tag libero fra 1 e 5".into())
 }
 fn launch(l: &Layout, p: &projects::Project, s: &mut Session) -> Result<()> {
@@ -99,7 +115,10 @@ fn launch(l: &Layout, p: &projects::Project, s: &mut Session) -> Result<()> {
                 .spawn()
                 .map_err(|e| format!("{id}: {e}"))?;
             let pid = child.id();
-            s.pids.push(pid);
+            s.windows.push(Opened {
+                pid,
+                shell: w.terminal && w.argv.is_empty(),
+            });
             thread::spawn(move || {
                 let _ = child.wait();
             });
@@ -151,9 +170,14 @@ fn launch(l: &Layout, p: &projects::Project, s: &mut Session) -> Result<()> {
 fn handle(v: Value, sessions: &mut Vec<Session>) -> Result<Value> {
     let clients = get("all-clients")?;
     let cs = clients["clients"].as_array().ok_or("IPC clients")?;
-    sessions.retain(|s| cs.iter().any(|c| s.pids.iter().any(|pid| c["pid"] == *pid)));
+    sessions.retain(|s| {
+        cs.iter()
+            .any(|c| s.windows.iter().any(|w| c["pid"] == w.pid))
+    });
     if let Some(dir) = v["open"].as_str() {
-        let p = projects::parse(Path::new(dir))?;
+        let settings = Config::load()?;
+        projects::generate(Path::new(dir), &settings)?;
+        let p = projects::parse(Path::new(dir), &settings)?;
         if !p.trusted() {
             return Err(format!(
                 "Verifica .workspace.toml ed esegui launch-cat allow in {}",
@@ -174,14 +198,14 @@ fn handle(v: Value, sessions: &mut Vec<Session>) -> Result<Value> {
                 .and_then(|o| o["monitor"].as_str())
                 .ok_or("Monitor assente")?
                 .to_owned();
-            let tag = free_tag(&tags, &monitor, sessions)?;
+            let tag = free_tag(&tags, &monitor, sessions, p.tag)?;
             dispatch(&format!("viewcrossmon,{tag},{monitor}"))?;
             let mut s = Session {
                 dir: p.dir.clone(),
                 name: p.name.clone(),
                 monitor,
                 tag,
-                pids: vec![],
+                windows: vec![],
             };
             let result = launch(&p.layout, &p, &mut s);
             sessions.push(s);
@@ -190,14 +214,16 @@ fn handle(v: Value, sessions: &mut Vec<Session>) -> Result<Value> {
         return Ok(json!({"ok":true}));
     }
     let focused = cs.iter().find(|c| c["is_focused"] == true);
-    let active = sessions
-        .iter()
-        .find(|s| focused.is_some_and(|c| s.pids.iter().any(|pid| c["pid"] == *pid)));
-    Ok(
-        json!({"version":1,"active":active.map(|s|json!({"name":s.name,"monitor":s.monitor,"tag":s.tag}))}),
-    )
+    let active = focused.and_then(|c| {
+        sessions.iter().find_map(|s| {
+            let window = s.windows.iter().find(|w| c["pid"] == w.pid)?;
+            Some(json!({"name":s.name,"dir":s.dir,"monitor":s.monitor,"tag":s.tag,"shell":window.shell}))
+        })
+    });
+    Ok(json!({"version":1,"active":active}))
 }
 pub fn daemon() -> Result<()> {
+    let hooks = Config::load()?.hooks;
     let path = socket()?;
     let lock = std::fs::File::create(path.with_extension("lock")).map_err(err)?;
     lock.try_lock().map_err(err)?;
@@ -205,6 +231,8 @@ pub fn daemon() -> Result<()> {
         std::fs::remove_file(&path).map_err(err)?;
     }
     let listener = UnixListener::bind(path).map_err(err)?;
+    // Hooks ask for the status like any other client: only this loop touches sessions.
+    hooks::start(hooks, || request(json!({"status":true})).ok());
     let mut sessions = vec![];
     for mut stream in listener.incoming().flatten() {
         let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
@@ -237,15 +265,17 @@ mod tests {
     use super::*;
     #[test]
     fn skips_occupied_and_reserved() {
-        let tags = json!({"all_tags":[{"monitor":"test","tags":[{"index":1,"client_count":1},{"index":2,"client_count":0},{"index":6,"client_count":0}]}]});
-        assert_eq!(free_tag(&tags, "test", &[]).unwrap(), 2);
+        let tags = json!({"all_tags":[{"monitor":"test","tags":[{"index":1,"client_count":1},{"index":2,"client_count":0},{"index":3,"client_count":0},{"index":6,"client_count":0}]}]});
+        assert_eq!(free_tag(&tags, "test", &[], None).unwrap(), 2);
+        assert_eq!(free_tag(&tags, "test", &[], Some(3)).unwrap(), 3);
+        assert_eq!(free_tag(&tags, "test", &[], Some(1)).unwrap(), 2);
         let s = Session {
             dir: ".".into(),
             name: "a".into(),
             monitor: "test".into(),
             tag: 2,
-            pids: vec![],
+            windows: vec![],
         };
-        assert!(free_tag(&tags, "test", &[s]).is_err());
+        assert_eq!(free_tag(&tags, "test", &[s], Some(2)).unwrap(), 3);
     }
 }

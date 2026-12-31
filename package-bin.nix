@@ -1,5 +1,5 @@
 { lib, stdenv, fetchurl, autoPatchelfHook, makeWrapper, libGL, wayland
-, libxkbcommon, libx11, libnotify, glib, mango, alacritty }:
+, libxkbcommon, libx11, libnotify, glib, mango, alacritty, swayidle }:
 let
   libraries = [ libGL wayland libxkbcommon libx11 ];
 in stdenv.mkDerivation rec {
@@ -17,7 +17,7 @@ in stdenv.mkDerivation rec {
     install -Dm755 launch-cat "$out/bin/launch-cat"
     wrapProgram "$out/bin/launch-cat" \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath libraries} \
-      --prefix PATH : ${lib.makeBinPath [ libnotify glib mango alacritty ]}
+      --prefix PATH : ${lib.makeBinPath [ libnotify glib mango alacritty swayidle ]}
     runHook postInstall
   '';
   doInstallCheck = true;

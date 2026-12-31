@@ -1,0 +1,15 @@
+# Il nome predefinito è quello della cartella.
+# [project]
+# name = "progetto"
+# tag = 3
+
+[windows]
+editor = { argv = ["nvim", "."], terminal = true }
+claude = { argv = ["claude"], terminal = true }
+shell = { terminal = true }
+
+[layout]
+axis = "x"
+ratio = 0.6
+first = "editor"
+second = { axis = "y", ratio = 0.5, first = "claude", second = "shell" }

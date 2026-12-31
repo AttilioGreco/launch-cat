@@ -1,0 +1,41 @@
+# ~/.config/launch-cat/config.toml
+# I sorgenti dei file stanno in ~/.config/launch-cat/templates.
+# Vale il primo template che corrisponde: basta che esista uno dei percorsi in `match`.
+
+[[template]]
+name = "flake"
+match = ["flake.nix"]
+files = { ".workspace.toml" = "workspace.toml", ".envrc" = "envrc-flake" }
+
+[[template]]
+name = "nix"
+match = ["shell.nix", "default.nix"]
+files = { ".workspace.toml" = "workspace.toml", ".envrc" = "envrc-nix" }
+
+[[template]]
+name = "rust"
+match = ["Cargo.toml"]
+files = { ".workspace.toml" = "workspace.toml", ".envrc" = "envrc-nix", "shell.nix" = "rust.nix" }
+
+[[template]]
+name = "go"
+match = ["go.mod"]
+files = { ".workspace.toml" = "workspace.toml", ".envrc" = "envrc-nix", "shell.nix" = "go.nix" }
+
+[[template]]
+name = "node"
+match = ["package.json"]
+files = { ".workspace.toml" = "workspace.toml", ".envrc" = "envrc-nix", "shell.nix" = "node.nix" }
+
+# Senza `match` vale per tutti gli altri.
+[[template]]
+name = "default"
+files = { ".workspace.toml" = "workspace.toml" }
+
+# Comandi eseguiti nella cartella del progetto che ha il focus.
+[hooks]
+active = ["trak", "beat"]              # subito, poi ogni `interval` secondi
+inactive = ["trak", "beat", "--stop"]  # cambio progetto, chiusura o inattività
+interval = 60
+idle = 600
+shells = false                         # le shell hanno già `trak hook`
