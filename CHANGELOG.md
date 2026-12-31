@@ -7,6 +7,8 @@
 - Template per tipo di progetto: alla prima apertura creano i file mancanti.
 - Hook eseguiti mentre un progetto ha il focus, per esempio per contare le ore con `trak`.
 - `project.name` è facoltativo e `project.tag` sceglie il tag preferito.
+- Riconosciuti più linguaggi per progetto, mostrati e ricercabili nel selettore; `shell.nix` generato con i pacchetti di tutti.
+- Il servizio tiene in memoria l'elenco dei progetti.
 
 ## 0.2.0 - 2026-12-27
 

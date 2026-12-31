@@ -51,7 +51,9 @@ Il modulo MangoWM di nixOS avvia il servizio al login. Per provarlo manualmente 
 
 ## Progetti
 
-È un progetto ogni cartella con un `.git` o un `.workspace.toml`. La ricerca parte da ~/Develop, ~/Develop_tmp e ~/Work (tre livelli); per cambiarli impostare LAUNCH_CAT_PROJECTS_DIRS con percorsi separati da due punti. I sottomoduli, `node_modules` e `target` sono esclusi.
+È un progetto ogni cartella con un `.git` o un `.workspace.toml`. La ricerca parte da ~/Develop, ~/Develop_tmp e ~/Work (tre livelli); per cambiarli impostare LAUNCH_CAT_PROJECTS_DIRS con percorsi separati da due punti. I sottomoduli, `node_modules`, `target` e `vendor` sono esclusi.
+
+Il servizio tiene l'elenco in memoria: il selettore si apre con quello noto e intanto lo aggiorna, quindi un progetto appena clonato può comparire alla seconda apertura. LAUNCH_CAT_PROJECTS_DIRS vale nell'ambiente del servizio. Senza servizio il selettore cerca da sé.
 
 `.workspace.toml` descrive finestre e layout ([esempio](examples/nixos.toml)). `project.name` vale di default il nome della cartella; `project.tag` (1–5) è il tag MangoWM preferito, usato se libero.
 
@@ -76,6 +78,12 @@ mkdir -p ~/.config/launch-cat
 cp -r examples/config.toml examples/templates ~/.config/launch-cat/
 ```
 
+### Linguaggi
+
+Ogni `[[language]]` indica i file che lo identificano, cercati nella cartella del progetto e un livello sotto. Un progetto può averne più di uno. I nomi compaiono nel selettore e scriverne uno, per esempio `rust`, mostra solo quei progetti.
+
+Nei file dei template `{{packages}}` diventa l'elenco dei pacchetti di tutti i linguaggi trovati. Un template con `language = true` vale solo se ne è stato trovato almeno uno.
+
 ### Hook
 
 `[hooks]` esegue `active` nella cartella del progetto che ha il focus, subito e poi ogni `interval` secondi. Esegue `inactive` quando il focus passa altrove, la finestra si chiude o non c'è attività per `idle` secondi. L'inattività è rilevata da swayidle: se manca o termina, gli hook si fermano. Dopo una modifica agli hook riavviare il servizio.
@@ -84,7 +92,7 @@ L'esempio invia le ore a Hours Bot con `trak`, che deve essere nel PATH del serv
 
 ## Limiti del prototipo
 
-- Il selettore ricostruisce l'indice a ogni apertura. Il servizio serializza gli avvii e conserva le sessioni in memoria.
+- Il servizio serializza gli avvii e conserva le sessioni in memoria.
 - I tag 1–5 vengono cercati su HDMI-A-1 o sul primo monitor disponibile. Gli split seguono l'ordine dell'albero. I rapporti sono usati solo in anteprima.
 - Il rilevamento tramite PID è adatto a terminali separati. Applicazioni che riusano un processo o richiedono oltre tre secondi possono lasciare un avvio parziale.
 - Un comando lungo lasciato in una shell con `trak hook` continua a contare (al massimo due ore) anche mentre si lavora in un'altra finestra del progetto: in quel periodo le ore si sommano.

@@ -12,25 +12,43 @@ name = "nix"
 match = ["shell.nix", "default.nix"]
 files = { ".workspace.toml" = "workspace.toml", ".envrc" = "envrc-nix" }
 
+# `language = true`: solo se è stato riconosciuto almeno un linguaggio.
 [[template]]
-name = "rust"
-match = ["Cargo.toml"]
-files = { ".workspace.toml" = "workspace.toml", ".envrc" = "envrc-nix", "shell.nix" = "rust.nix" }
+name = "codice"
+language = true
+files = { ".workspace.toml" = "workspace.toml", ".envrc" = "envrc-nix", "shell.nix" = "shell.nix" }
 
-[[template]]
-name = "go"
-match = ["go.mod"]
-files = { ".workspace.toml" = "workspace.toml", ".envrc" = "envrc-nix", "shell.nix" = "go.nix" }
-
-[[template]]
-name = "node"
-match = ["package.json"]
-files = { ".workspace.toml" = "workspace.toml", ".envrc" = "envrc-nix", "shell.nix" = "node.nix" }
-
-# Senza `match` vale per tutti gli altri.
+# Senza condizioni vale per tutti gli altri.
 [[template]]
 name = "default"
 files = { ".workspace.toml" = "workspace.toml" }
+
+# Linguaggi: file cercati nella cartella del progetto e un livello sotto.
+# Un progetto può averne più di uno: {{packages}} nei template diventa l'unione.
+[[language]]
+name = "rust"
+match = ["Cargo.toml"]
+packages = ["cargo", "rustc", "rustfmt", "clippy", "rust-analyzer"]
+
+[[language]]
+name = "go"
+match = ["go.mod"]
+packages = ["go", "gopls"]
+
+[[language]]
+name = "ts"
+match = ["tsconfig.json"]
+packages = ["nodejs", "typescript-language-server"]
+
+[[language]]
+name = "node"
+match = ["package.json"]
+packages = ["nodejs"]
+
+[[language]]
+name = "python"
+match = ["pyproject.toml", "requirements.txt", "manage.py"]
+packages = ["python3", "uv"]
 
 # Comandi eseguiti nella cartella del progetto che ha il focus.
 [hooks]

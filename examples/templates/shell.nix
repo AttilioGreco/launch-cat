@@ -1,4 +1,4 @@
 { pkgs ? import <nixpkgs> { } }:
 pkgs.mkShell {
-  packages = with pkgs; [ go gopls ];
+  packages = with pkgs; [ {{packages}} ];
 }

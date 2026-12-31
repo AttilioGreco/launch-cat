@@ -2,6 +2,7 @@ use crate::{
     Result,
     config::Config,
     hooks,
+    index::{Entry, Index},
     projects::{self, Layout},
 };
 use serde_json::{Value, json};
@@ -10,6 +11,7 @@ use std::{
     os::unix::net::{UnixListener, UnixStream},
     path::{Path, PathBuf},
     process::{Command, Stdio},
+    sync::{Arc, Mutex, PoisonError},
     thread,
     time::Duration,
 };
@@ -58,6 +60,12 @@ fn dispatch(cmd: &str) -> Result<()> {
         return Err(format!("MangoWM: {cmd} fallito"));
     }
     Ok(())
+}
+/// Projects known by the daemon, or a scan when it is not available.
+pub fn projects() -> Result<Vec<Entry>> {
+    request(json!({"projects":true}))
+        .and_then(|mut v| serde_json::from_value(v["projects"].take()).map_err(err))
+        .or_else(|_| Ok(crate::index::scan()?.iter().map(Entry::from).collect()))
 }
 struct Session {
     dir: PathBuf,
@@ -231,22 +239,43 @@ pub fn daemon() -> Result<()> {
         std::fs::remove_file(&path).map_err(err)?;
     }
     let listener = UnixListener::bind(path).map_err(err)?;
-    // Hooks ask for the status like any other client: only this loop touches sessions.
+    let index = Arc::new(Index::default());
+    index.refresh();
+    // Hooks ask for the status like any other client.
     hooks::start(hooks, || request(json!({"status":true})).ok());
-    let mut sessions = vec![];
-    for mut stream in listener.incoming().flatten() {
-        let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
-        let mut line = String::new();
-        if BufReader::new(&stream).read_line(&mut line).is_err() {
-            continue;
-        }
-        let response = serde_json::from_str(&line)
-            .map_err(err)
-            .and_then(|v| handle(v, &mut sessions))
-            .unwrap_or_else(|e| json!({"error":e}));
-        let _ = writeln!(stream, "{response}");
+    let sessions = Arc::new(Mutex::new(vec![]));
+    for stream in listener.incoming().flatten() {
+        let (index, sessions) = (index.clone(), sessions.clone());
+        thread::spawn(move || serve(stream, &index, &sessions));
     }
     Ok(())
+}
+fn serve(mut stream: UnixStream, index: &Arc<Index>, sessions: &Mutex<Vec<Session>>) {
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+    let mut line = String::new();
+    if BufReader::new(&stream).read_line(&mut line).is_err() {
+        return;
+    }
+    let response = serde_json::from_str(&line)
+        .map_err(err)
+        .and_then(|v: Value| {
+            // The list does not wait for a project that is still opening.
+            if v["projects"] == true {
+                let entries = index.entries()?;
+                index.refresh();
+                return Ok(json!({"projects":entries}));
+            }
+            // Held for the whole request: two openings never overlap.
+            let mut sessions = sessions.lock().unwrap_or_else(PoisonError::into_inner);
+            let opening = v["open"].is_string();
+            let response = handle(v, &mut sessions);
+            if opening {
+                index.refresh();
+            }
+            response
+        });
+    let response = response.unwrap_or_else(|e| json!({"error":e}));
+    let _ = writeln!(stream, "{response}");
 }
 pub fn watch() -> Result<()> {
     let mut last = Value::Null;

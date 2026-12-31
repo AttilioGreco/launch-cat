@@ -2,6 +2,7 @@ use crate::theme::Theme;
 use eframe::egui::{
     self, Align, Color32, CornerRadius, FontId, Key, Layout, RichText, Stroke, Vec2,
 };
+use std::collections::BTreeSet;
 
 /// Show the application or project picker and return the selected source index.
 pub fn choose(projects: bool, items: Vec<crate::Item>) -> Result<Option<usize>, String> {
@@ -28,6 +29,22 @@ pub fn choose(projects: bool, items: Vec<crate::Item>) -> Result<Option<usize>, 
     )
     .map_err(|e| format!("could not open launch-cat: {e}"))?;
     Ok(receiver.try_recv().ok().flatten())
+}
+
+/// A word that names a language keeps only its projects, and those with that
+/// word in the name. Returns the rest of the query, or None to hide the item.
+fn without_languages(query: &str, known: &BTreeSet<String>, item: &crate::Item) -> Option<String> {
+    let mut rest = Vec::new();
+    for word in query.split_whitespace() {
+        if !known.contains(word) {
+            rest.push(word);
+        } else if !item.languages.iter().any(|l| l.to_lowercase() == word)
+            && !item.name.to_lowercase().contains(word)
+        {
+            return None;
+        }
+    }
+    Some(rest.join(" "))
 }
 
 struct Launcher {
@@ -61,11 +78,20 @@ impl Launcher {
 
     fn matches(&self) -> Vec<(usize, i32)> {
         let query = self.query.trim().to_lowercase();
+        let known: BTreeSet<String> = self
+            .items
+            .iter()
+            .flat_map(|item| item.languages.iter().map(|l| l.to_lowercase()))
+            .collect();
         let mut rows: Vec<_> = self
             .items
             .iter()
             .enumerate()
             .filter_map(|(i, item)| {
+                if !query.is_empty() && item.name.to_lowercase() == query {
+                    return Some((i, i32::MAX));
+                }
+                let query = without_languages(&query, &known, item)?;
                 let score = fuzzy_score(&query, &format!("{} {}", item.name, item.detail))?;
                 Some((i, score))
             })
@@ -246,11 +272,23 @@ impl eframe::App for Launcher {
                                                         );
                                                     }
                                                     ui.vertical(|ui| {
-                                                        ui.label(
-                                                            RichText::new(&item.name)
-                                                                .strong()
-                                                                .size(14.0),
-                                                        );
+                                                        ui.horizontal(|ui| {
+                                                            ui.label(
+                                                                RichText::new(&item.name)
+                                                                    .strong()
+                                                                    .size(14.0),
+                                                            );
+                                                            for language in &item.languages {
+                                                                ui.label(
+                                                                    RichText::new(language)
+                                                                        .size(10.0)
+                                                                        .color(theme.muted)
+                                                                        .background_color(
+                                                                            theme.border,
+                                                                        ),
+                                                                );
+                                                            }
+                                                        });
                                                         if !item.detail.trim().is_empty() {
                                                             ui.label(
                                                                 RichText::new(&item.detail)
@@ -540,7 +578,42 @@ fn paint_layout(
 
 #[cfg(test)]
 mod tests {
-    use super::fuzzy_score;
+    use super::{fuzzy_score, without_languages};
+
+    #[test]
+    fn exact_name_comes_before_language_matches() {
+        let item = |name: &str| crate::Item {
+            name: name.into(),
+            detail: String::new(),
+            icon: None,
+            layout: None,
+            languages: vec!["go".into()],
+        };
+        let (sender, _receiver) = std::sync::mpsc::channel();
+        let mut launcher = super::Launcher::new(true, vec![item("api"), item("go")], sender);
+        launcher.query = "go".into();
+        assert_eq!(launcher.matches()[0].0, 1);
+    }
+
+    #[test]
+    fn language_words_filter_projects() {
+        let item = |name: &str, languages: &[&str]| crate::Item {
+            name: name.into(),
+            detail: String::new(),
+            icon: None,
+            layout: None,
+            languages: languages.iter().map(|l| l.to_string()).collect(),
+        };
+        let known = ["go".to_string(), "rust".to_string()].into();
+        let search = |q, i| without_languages(q, &known, &i);
+        assert_eq!(
+            search("rust ni", item("nido", &["rust"])),
+            Some("ni".into())
+        );
+        assert_eq!(search("go", item("nido", &["rust"])), None);
+        assert_eq!(search("go", item("go-tool", &[])), Some("".into()));
+        assert_eq!(search("nido", item("nido", &["rust"])), Some("nido".into()));
+    }
 
     #[test]
     fn fuzzy_search_matches_subsequences_and_prefers_adjacent_letters() {

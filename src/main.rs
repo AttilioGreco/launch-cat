@@ -2,6 +2,7 @@ mod apps;
 mod config;
 mod hooks;
 mod icons;
+mod index;
 mod projects;
 mod session;
 mod theme;
@@ -13,6 +14,7 @@ pub struct Item {
     detail: String,
     pub icon: Option<String>,
     layout: Option<projects::Layout>,
+    languages: Vec<String>,
 }
 
 fn run() -> Result<()> {
@@ -31,6 +33,7 @@ fn run() -> Result<()> {
                     detail: a.detail.clone(),
                     icon: a.icon.clone(),
                     layout: None,
+                    languages: vec![],
                 })
                 .collect();
             if let Some(i) = ui::choose(false, items)? {
@@ -38,22 +41,19 @@ fn run() -> Result<()> {
             }
         }
         Some("projects") => {
-            let projects = projects::discover(&config::Config::load()?);
+            let projects = session::projects()?;
             let items = projects
                 .iter()
                 .map(|p| Item {
                     name: p.name.clone(),
                     detail: format!(
                         "{}{}",
-                        if p.trusted() {
-                            ""
-                        } else {
-                            "Da autorizzare · "
-                        },
+                        if p.trusted { "" } else { "Da autorizzare · " },
                         p.dir.display()
                     ),
                     icon: None,
                     layout: Some(p.layout.clone()),
+                    languages: p.languages.clone(),
                 })
                 .collect();
             if let Some(i) = ui::choose(true, items)? {
@@ -61,8 +61,14 @@ fn run() -> Result<()> {
             }
         }
         Some("list") => {
-            for p in projects::discover(&config::Config::load()?) {
-                println!("{}\t{}\t{}", p.name, p.dir.display(), p.trusted())
+            for p in index::scan()? {
+                println!(
+                    "{}\t{}\t{}\t{}",
+                    p.name,
+                    p.dir.display(),
+                    p.trusted(),
+                    p.languages.join(",")
+                )
             }
         }
         Some("allow") => projects::allow(Path::new(args.get(1).map_or(".", String::as_str)))?,

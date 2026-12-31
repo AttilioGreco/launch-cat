@@ -1,17 +1,33 @@
 //! `~/.config/launch-cat/config.toml`: file templates and activity hooks. Both
 //! only run commands or copy files chosen by the user, never by a project.
 use serde::Deserialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{ErrorKind, Write};
 use std::path::{Component, Path, PathBuf};
+
+const PACKAGES: &str = "{{packages}}";
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
     #[serde(default, rename = "template")]
     templates: Vec<Template>,
+    #[serde(default, rename = "language")]
+    languages: Vec<Language>,
     #[serde(default)]
     pub hooks: Hooks,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Language {
+    name: String,
+    /// File names looked up in the project and in its direct subdirectories.
+    #[serde(rename = "match")]
+    matches: Vec<String>,
+    /// Joined with those of the other languages found to replace `{{packages}}`.
+    #[serde(default)]
+    packages: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -21,6 +37,9 @@ pub struct Template {
     /// The template applies when any of these paths exists; empty means always.
     #[serde(default, rename = "match")]
     matches: Vec<String>,
+    /// Also require at least one known language.
+    #[serde(default)]
+    language: bool,
     /// Path in the project -> source under `~/.config/launch-cat/templates`.
     files: BTreeMap<String, String>,
 }
@@ -93,27 +112,89 @@ impl Config {
 
     /// The first template matching the project.
     pub fn template(&self, dir: &Path) -> Option<&Template> {
-        self.templates
+        self.templates.iter().find(|t| {
+            (t.matches.is_empty() || t.matches.iter().any(|m| dir.join(m).exists()))
+                && (!t.language || !self.found(dir).is_empty())
+        })
+    }
+
+    /// Languages of the project, in configuration order.
+    pub fn languages(&self, dir: &Path) -> Vec<String> {
+        self.found(dir).iter().map(|l| l.name.clone()).collect()
+    }
+
+    fn found(&self, dir: &Path) -> Vec<&Language> {
+        let mut names = BTreeSet::new();
+        if !self.languages.is_empty() {
+            file_names(dir, true, &mut names);
+        }
+        self.languages
             .iter()
-            .find(|t| t.matches.is_empty() || t.matches.iter().any(|m| dir.join(m).exists()))
+            .filter(|l| l.matches.iter().any(|m| names.contains(m)))
+            .collect()
+    }
+
+    fn packages(&self, dir: &Path) -> String {
+        let mut packages: Vec<&str> = Vec::new();
+        for package in self.found(dir).iter().flat_map(|l| &l.packages) {
+            if !packages.contains(&package.as_str()) {
+                packages.push(package);
+            }
+        }
+        packages.join(" ")
+    }
+}
+
+/// Dependencies and build output, never part of the project itself.
+pub fn skipped(name: &str) -> bool {
+    name.starts_with('.') || ["node_modules", "target", "vendor"].contains(&name)
+}
+
+fn file_names(dir: &Path, deeper: bool, names: &mut BTreeSet<String>) {
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let Ok(name) = entry.file_name().into_string() else {
+            continue;
+        };
+        // Symlinks are neither: they may lead outside the project.
+        match entry.file_type() {
+            Ok(t) if t.is_file() => {
+                names.insert(name);
+            }
+            Ok(t) if t.is_dir() && deeper && !skipped(&name) => {
+                file_names(&entry.path(), false, names)
+            }
+            _ => {}
+        }
     }
 }
 
 impl Template {
-    pub fn read(&self, target: &str) -> Option<Result<Vec<u8>, String>> {
+    /// The content for `target`, with `{{packages}}` replaced.
+    pub fn read(
+        &self,
+        target: &str,
+        dir: &Path,
+        config: &Config,
+    ) -> Option<Result<Vec<u8>, String>> {
         let source = self.files.get(target)?;
         let path = root()?.join("templates").join(source);
         Some(
             std::fs::read(&path)
+                .map(|bytes| match std::str::from_utf8(&bytes) {
+                    Ok(text) if text.contains(PACKAGES) => {
+                        text.replace(PACKAGES, &config.packages(dir)).into_bytes()
+                    }
+                    _ => bytes,
+                })
                 .map_err(|e| format!("template {}: {}: {e}", self.name, path.display())),
         )
     }
 
     /// Create every missing file except `last`, which the caller writes afterwards.
-    pub fn write_missing(&self, dir: &Path, last: &str) -> Result<(), String> {
+    pub fn write_missing(&self, dir: &Path, config: &Config, last: &str) -> Result<(), String> {
         let mut files = Vec::new();
         for target in self.files.keys().filter(|t| *t != last) {
-            if let Some(bytes) = self.read(target) {
+            if let Some(bytes) = self.read(target, dir, config) {
                 files.push((target, bytes?));
             }
         }
@@ -180,6 +261,39 @@ mod tests {
         .unwrap();
         assert_eq!(config.template(dir).unwrap().name, "rust");
         assert_eq!(config.template(&dir.join("src")).unwrap().name, "any");
+    }
+
+    #[test]
+    fn languages_are_combined_from_direct_subdirectories() {
+        let dir = std::env::temp_dir().join(format!("launch-cat-lang-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for file in [
+            "backend/go.mod",
+            "web/tsconfig.json",
+            "node_modules/Cargo.toml",
+            "a/b/Cargo.toml",
+        ] {
+            let path = dir.join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, "").unwrap();
+        }
+        let config = Config::parse(
+            "[[language]]\nname='rust'\nmatch=['Cargo.toml']\npackages=['cargo']\n\
+             [[language]]\nname='ts'\nmatch=['tsconfig.json']\npackages=['nodejs','git']\n\
+             [[language]]\nname='go'\nmatch=['go.mod']\npackages=['go','git']\n\
+             [[template]]\nname='code'\nlanguage=true\nfiles={}\n\
+             [[template]]\nname='any'\nfiles={}\n",
+        )
+        .unwrap();
+        assert_eq!(config.languages(&dir), ["ts", "go"]);
+        assert_eq!(config.packages(&dir), "nodejs git go");
+        assert_eq!(config.template(&dir).unwrap().name, "code");
+        assert_eq!(config.template(&dir.join("a")).unwrap().name, "code");
+        assert_eq!(
+            config.template(&dir.join("node_modules/x")).unwrap().name,
+            "any"
+        );
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

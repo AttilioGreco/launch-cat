@@ -9,7 +9,7 @@ cp -r examples/templates "$d/config/launch-cat/"
 sed -e 's/"trak", "beat", "--stop"/"hook", "stop"/; s/"trak", "beat"/"hook", "beat"/' \
     examples/config.toml > "$d/config/launch-cat/config.toml"
 mkdir -p "$d/plain/.git"
-touch "$d/repo/Cargo.toml"; echo mio > "$d/repo/.envrc"
+mkdir "$d/repo/web"; touch "$d/repo/Cargo.toml" "$d/repo/web/tsconfig.json"; echo mio > "$d/repo/.envrc"
 cp examples/nixos.toml "$d/demo/.workspace.toml"
 cat > "$d/mmsg" <<'EOF'
 #!/bin/sh
@@ -66,7 +66,21 @@ test "$($n list | grep -c true)" = 2
 test ! -e "$d/repo/.workspace.toml"
 $n open "$d/repo"
 cmp examples/templates/workspace.toml "$d/repo/.workspace.toml"
-cmp examples/templates/rust.nix "$d/repo/shell.nix"
+grep -q 'cargo rustc .* nodejs ' "$d/repo/shell.nix"
+$n list | grep -q 'rust,ts$'
+# Elenco del servizio: risponde subito con quello noto e si aggiorna dopo.
+ask() {
+    python3 -c 'import os, socket
+s = socket.socket(socket.AF_UNIX)
+s.connect(os.environ["XDG_RUNTIME_DIR"] + "/launch-cat.sock")
+s.sendall(b"{\"projects\":true}\n")
+print(s.makefile().readline())' | jq -c "${1:-[.projects[].name]}"
+}
+test "$(ask)" = '["nixOS","repo"]'
+mkdir -p "$d/demo/nuovo/.git"
+ask >/dev/null
+for _ in $(seq 30); do [ "$(ask)" = '["nixOS","nuovo","repo"]' ] && break; sleep .1; done
+test "$(ask)" = '["nixOS","nuovo","repo"]'
 test "$(cat "$d/repo/.envrc")" = mio
 test "$(wc -l < "$d/pids")" = 6
 # Un template senza .workspace.toml si applica una volta sola.
@@ -80,6 +94,13 @@ grep -q terminal "$d/plain/.workspace.toml"
 rm "$d/plain/.envrc"
 $n open "$d/plain"
 test ! -e "$d/plain/.envrc"
+# L'elenco in memoria mostra subito una nuova autorizzazione.
+state='.projects[] | select(.name == "nixOS") | .trusted'
+echo '# x' >> "$d/demo/.workspace.toml"
+test "$(ask "$state")" = false
+echo '# y' >> "$d/demo/.workspace.toml"
+$n allow "$d/demo"
+test "$(ask "$state")" = true
 # Se swayidle muore il tracciamento si ferma.
 exec 3>&-
 wait_hooks "beat demo

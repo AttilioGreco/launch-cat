@@ -1,5 +1,5 @@
 use crate::config::{self, Config as Settings};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::ErrorKind;
@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 const CONFIG: &str = ".workspace.toml";
 const SINGLE_TERMINAL: &[u8] = b"layout = 'shell'\n[windows.shell]\nterminal = true\n";
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub enum Layout {
     Leaf(String),
     Split {
@@ -31,11 +31,24 @@ pub struct Project {
     pub name: String,
     pub layout: Layout,
     pub windows: BTreeMap<String, Window>,
+    /// Filled by `discover` only.
+    pub languages: Vec<String>,
     /// Preferred MangoWM tag, used when free.
     pub tag: Option<u64>,
     /// None while the project has no file of its own: the layout then comes from
     /// the user's template, or is a single terminal, and needs no approval.
     digest: Option<String>,
+}
+
+/// True when the file on disk now is approved, or there is none to approve.
+/// Only for display: it does not say which contents were read before.
+pub fn approved(dir: &Path) -> bool {
+    match std::fs::read(dir.join(CONFIG)) {
+        Ok(bytes) => approval_path(dir)
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .is_some_and(|approval| approval == fingerprint(dir, &bytes)),
+        Err(_) => std::fs::symlink_metadata(dir.join(CONFIG)).is_err(),
+    }
 }
 
 impl Project {
@@ -144,7 +157,10 @@ pub fn parse(dir: &Path, settings: &Settings) -> Result<Project, String> {
             Ok(project)
         }
         Err(e) if e.kind() == ErrorKind::NotFound && canonical.join(".git").exists() => {
-            match settings.template(&canonical).and_then(|t| t.read(CONFIG)) {
+            match settings
+                .template(&canonical)
+                .and_then(|t| t.read(CONFIG, &canonical, settings))
+            {
                 Some(bytes) => parse_bytes(&canonical, &bytes?),
                 None => parse_bytes(&canonical, SINGLE_TERMINAL),
             }
@@ -165,10 +181,10 @@ pub fn generate(dir: &Path, settings: &Settings) -> Result<(), String> {
     };
     // Always written: it also marks that the template has already been applied.
     let workspace = template
-        .read(CONFIG)
+        .read(CONFIG, &dir, settings)
         .unwrap_or_else(|| Ok(SINGLE_TERMINAL.to_vec()))?;
     parse_bytes(&dir, &workspace).map_err(|e| format!("template {}: {e}", template.name))?;
-    template.write_missing(&dir, CONFIG)?;
+    template.write_missing(&dir, settings, CONFIG)?;
     if config::create(&dir, CONFIG, &workspace)? {
         approve(&dir, &fingerprint(&dir, &workspace))?;
     }
@@ -226,6 +242,7 @@ fn parse_bytes(canonical: &Path, bytes: &[u8]) -> Result<Project, String> {
     Ok(Project {
         dir: canonical.to_path_buf(),
         name,
+        languages: vec![],
         tag: cfg.project.tag,
         layout,
         windows,
@@ -305,14 +322,18 @@ fn scan(
     let git = canonical.join(".git");
     let repository = if nested { git.is_dir() } else { git.exists() };
     if repository || canonical.join(CONFIG).is_file() {
-        match parse(&canonical, settings) {
-            Ok(p) => out.push(p),
+        let project = match parse(&canonical, settings) {
+            Ok(p) => Some(p),
             // Keep it listed: opening it reports the error to the user.
             Err(e) => {
                 eprintln!("launch-cat: {}: {e}", canonical.display());
-                out.extend(parse_bytes(&canonical, SINGLE_TERMINAL));
+                parse_bytes(&canonical, SINGLE_TERMINAL).ok()
             }
-        }
+        };
+        out.extend(project.map(|p| Project {
+            languages: settings.languages(&canonical),
+            ..p
+        }));
     }
     let nested = nested || repository;
     let Ok(entries) = std::fs::read_dir(canonical) else {
@@ -320,8 +341,7 @@ fn scan(
     };
     for entry in entries.flatten() {
         let p = entry.path();
-        let name = entry.file_name();
-        if name.to_string_lossy().starts_with('.') || name == "node_modules" || name == "target" {
+        if config::skipped(&entry.file_name().to_string_lossy()) {
             continue;
         }
         if entry
