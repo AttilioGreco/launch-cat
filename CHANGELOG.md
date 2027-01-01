@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.0 - 2027-01-01
+
 - Il flake fornisce un modulo Home Manager, `homeModules.default`, per pacchetto, servizio, configurazione, template, tema e cartelle dei progetti.
 - Nella configurazione di esempio gli hook sono commentati: il conteggio delle ore si attiva solo per scelta.
 - `app_id` nelle finestre di `.workspace.toml`, per applicazioni come VS Code che usano un processo già aperto.
