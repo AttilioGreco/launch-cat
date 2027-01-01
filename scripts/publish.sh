@@ -12,7 +12,7 @@ fi
 
 cargo build --locked --release
 test "$(target/release/launch-cat --version)" = "launch-cat $version"
-tar -czf "$asset" -C target/release launch-cat
+tar -czf "$asset" -C target/release launch-cat -C "$PWD" LICENSE
 sha256sum "$asset" > SHA256SUMS
 hash=$(nix hash file "$asset")
 sed -i -E "s|^  version = .*|  version = \"$version\";|; s|^    hash = .*|    hash = \"$hash\";|" package-bin.nix

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Licenza MIT.
+
 ## 0.4.0 - 2027-01-01
 
 - Il flake fornisce un modulo Home Manager, `homeModules.default`, per pacchetto, servizio, configurazione, template, tema e cartelle dei progetti.

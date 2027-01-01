@@ -26,6 +26,7 @@ in stdenv.mkDerivation rec {
   '';
   meta = {
     description = "launch-cat for MangoWM, prebuilt release";
+    license = lib.licenses.mit;
     homepage = "https://github.com/AttilioGreco/launch-cat";
     mainProgram = "launch-cat";
     platforms = [ "x86_64-linux" ];

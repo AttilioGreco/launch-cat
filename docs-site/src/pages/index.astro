@@ -12,6 +12,7 @@ const jsonLd = JSON.stringify({
 	name: 'launch-cat',
 	applicationCategory: 'UtilitiesApplication',
 	operatingSystem: 'Linux',
+	license: 'https://spdx.org/licenses/MIT.html',
 	offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' },
 	url: 'https://launch-cat.crazylinux.it/',
 	codeRepository: repo,
@@ -91,7 +92,7 @@ dwindle_manual_split=1`;
 		</p>
 		<p class="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
 			<a href="#install" class="rounded-full bg-accent px-5 py-2.5 font-semibold text-paper hover:opacity-90">Install launch-cat</a>
-			<span class="text-sm text-muted">Early version · Linux x86_64 · MangoWM only · interface in Italian</span>
+			<span class="text-sm text-muted">Early version · Linux x86_64 · MangoWM only · interface in Italian · MIT</span>
 		</p>
 		<Image src={picker} widths={widths} sizes="(min-width: 1024px) 984px, 100vw" loading="eager" alt="The project picker floating over an open project: a list of repositories with their languages, and a preview of the window layout of the selected one" class="mt-10 rounded-xl border border-line" />
 	</section>

@@ -196,3 +196,7 @@ Da `main` pulito, con il remoto `origin` configurato per il push, eseguire `nix 
 Aggiungere le note sotto `## Unreleased` in CHANGELOG.md e committarle prima della release. Usare versioni stabili X.Y.Z. Cargo-release aggiorna manifest, lock e changelog, esegue i controlli e invia il commit di release su main. La pubblicazione su crates.io è disabilitata.
 
 Il workflow Release prepara il tarball x86_64 e SHA256SUMS, aggiorna package-bin.nix, prova il binario installato e invia insieme il commit Nix e il tag. GitHub Actions deve avere accesso in scrittura a main e ai tag. Attendere la fine del workflow e usare `git pull --ff-only --tags` prima della release successiva. Se la build si interrompe prima del tag, si può rilanciare Release da Actions su main dopo la correzione.
+
+## Licenza
+
+[MIT](LICENSE).

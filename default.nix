@@ -30,6 +30,8 @@ rustPlatform.buildRustPackage {
   '';
   meta = {
     description = "Application and project launcher for MangoWM";
+    homepage = "https://launch-cat.crazylinux.it";
+    license = lib.licenses.mit;
     mainProgram = "launch-cat";
     platforms = lib.platforms.linux;
   };
