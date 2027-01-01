@@ -4,10 +4,10 @@ let
   libraries = [ libGL wayland libxkbcommon libx11 ];
 in stdenv.mkDerivation rec {
   pname = "launch-cat-bin";
-  version = "0.3.0";
+  version = "0.4.0";
   src = fetchurl {
     url = "https://github.com/AttilioGreco/launch-cat/releases/download/v${version}/launch-cat-${version}-linux-x86_64.tar.gz";
-    hash = "sha256-LXDOeV4tc60BtJQZc0bk+ZRZsWwqGHcuTJTeoPt++2o=";
+    hash = "sha256-EEh2zaymER9W2FXDzuUVlKBGvPvDPum0MrzDU2lFaMA=";
   };
   sourceRoot = ".";
   nativeBuildInputs = [ autoPatchelfHook makeWrapper ];
