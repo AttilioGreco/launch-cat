@@ -15,13 +15,18 @@ cat > "$d/mmsg" <<'EOF'
 #!/bin/sh
 case "$2" in
 all-tags) echo '{"all_tags":[{"monitor":"eDP-1","tags":[{"index":1,"client_count":0},{"index":2,"client_count":0},{"index":3,"client_count":0}]}]}' ;;
-all-clients) jq -nR '[inputs|{id:tonumber,pid:tonumber,monitor:"eDP-1",tags:[1],is_focused:true}]|{clients:.}' < "$XDG_RUNTIME_DIR/pids";;
+all-clients) jq -nR '[inputs|split(" ")|{id:(.[0]|tonumber),pid:(.[0]|tonumber),appid:(.[1]//"Alacritty"),monitor:"eDP-1",tags:[1],is_focused:true}]|{clients:.}' < "$XDG_RUNTIME_DIR/pids";;
 *) echo "$2" >> "$XDG_RUNTIME_DIR/calls";;
 esac
 EOF
 cat > "$d/alacritty" <<'EOF'
 #!/bin/sh
 echo $$ >> "$XDG_RUNTIME_DIR/pids"
+EOF
+# Come VS Code: la finestra è di un altro processo e il comando termina.
+cat > "$d/fakecode" <<'EOF'
+#!/bin/sh
+(sleep .3; echo "4242424 code" >> "$XDG_RUNTIME_DIR/pids") &
 EOF
 cat > "$d/hook" <<'EOF_'
 #!/bin/sh
@@ -33,7 +38,7 @@ exec cat "$XDG_RUNTIME_DIR/idle"
 EOF_
 mkfifo "$d/idle"
 touch "$d/pids" "$d/hooks"
-chmod +x "$d/mmsg" "$d/alacritty" "$d/hook" "$d/swayidle"
+chmod +x "$d/mmsg" "$d/alacritty" "$d/fakecode" "$d/hook" "$d/swayidle"
 wait_hooks() {
     for _ in $(seq 60); do
         [ "$(cat "$d/hooks")" = "$1" ] && return
@@ -109,4 +114,18 @@ beat demo
 stop demo"
 echo '# changed' >> "$d/demo/.workspace.toml"
 if "$n" open "$d/demo"; then exit 1; fi
+# Una finestra di un altro processo appartiene al progetto grazie ad app_id.
+mkdir "$d/vs"
+cat > "$d/vs/.workspace.toml" <<'EOF_'
+layout = "editor"
+[windows.editor]
+argv = ["fakecode"]
+app_id = "code"
+EOF_
+echo "4242000 code" > "$d/pids"
+$n allow "$d/vs"
+$n open "$d/vs"
+timeout .5 "$n" watch --json | jq -e '.active==null'
+sed -i 1d "$d/pids"
+timeout .5 "$n" watch --json | jq -e '.active.name=="vs"'
 echo OK

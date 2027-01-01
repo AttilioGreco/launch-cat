@@ -124,6 +124,14 @@ Il servizio tiene l'elenco in memoria: il selettore si apre con quello noto e in
 
 `.workspace.toml` descrive finestre e layout ([esempio](examples/nixos.toml)). `project.name` vale di default il nome della cartella; `project.tag` (1–5) è il tag MangoWM preferito, usato se libero.
 
+Un'applicazione che apre la finestra da un altro processo, come VS Code, va descritta con `app_id`:
+
+```toml
+editor = { argv = ["code", "--new-window", "."], app_id = "code" }
+```
+
+La finestra deve essere nuova: se VS Code ha già aperta quella cartella, launch-cat non la trova e segnala un errore. `mmsg get all-clients` mostra gli `appid` delle finestre aperte.
+
 ```sh
 launch-cat list
 launch-cat allow /percorso/progetto

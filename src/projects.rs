@@ -23,6 +23,9 @@ pub enum Layout {
 pub struct Window {
     pub argv: Vec<String>,
     pub terminal: bool,
+    /// Also accept a new window with this app_id: the command may hand over to a
+    /// process that is already running, as VS Code does.
+    pub app_id: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -97,6 +100,7 @@ struct WindowConfig {
     argv: Vec<String>,
     #[serde(default)]
     terminal: bool,
+    app_id: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -219,6 +223,7 @@ fn parse_bytes(canonical: &Path, bytes: &[u8]) -> Result<Project, String> {
                 Window {
                     argv: v.argv,
                     terminal: v.terminal,
+                    app_id: v.app_id,
                 },
             )
         })
@@ -232,6 +237,9 @@ fn parse_bytes(canonical: &Path, bytes: &[u8]) -> Result<Project, String> {
         }
         if window.argv.iter().any(|arg| arg.is_empty()) {
             return Err(format!("window {name:?} has an empty argument"));
+        }
+        if window.app_id.as_deref() == Some("") {
+            return Err(format!("window {name:?} has an empty app_id"));
         }
     }
     let mut used = BTreeSet::new();

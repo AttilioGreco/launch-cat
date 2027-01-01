@@ -13,7 +13,7 @@ use std::{
     process::{Command, Stdio},
     sync::{Arc, Mutex, PoisonError},
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 fn err(e: impl ToString) -> String {
     e.to_string()
@@ -76,8 +76,29 @@ struct Session {
 }
 struct Opened {
     pid: u32,
+    /// Set when the window belongs to another process, see `Window::app_id`.
+    client: Option<u64>,
     /// A terminal without a command.
     shell: bool,
+}
+impl Opened {
+    fn owns(&self, client: &Value) -> bool {
+        client["pid"] == self.pid || self.client.is_some_and(|id| client["id"] == id)
+    }
+}
+/// The window just launched: that of the child, or a new one with the given app_id.
+fn launched<'a>(
+    clients: &'a [Value],
+    pid: u32,
+    app_id: Option<&str>,
+    before: &[u64],
+) -> Option<&'a Value> {
+    clients.iter().find(|c| c["pid"] == pid).or_else(|| {
+        clients.iter().find(|c| {
+            app_id.is_some_and(|app_id| c["appid"] == app_id)
+                && c["id"].as_u64().is_some_and(|id| !before.contains(&id))
+        })
+    })
 }
 fn free_tag(
     tags: &Value,
@@ -117,6 +138,16 @@ fn launch(l: &Layout, p: &projects::Project, s: &mut Session) -> Result<()> {
                 c.args(&w.argv[1..]);
                 c
             };
+            let app_id = w.app_id.as_deref();
+            let before: Vec<u64> = match app_id {
+                Some(_) => get("all-clients")?["clients"]
+                    .as_array()
+                    .ok_or("IPC clients")?
+                    .iter()
+                    .filter_map(|c| c["id"].as_u64())
+                    .collect(),
+                None => vec![],
+            };
             let mut child = c
                 .current_dir(&p.dir)
                 .stdin(Stdio::null())
@@ -125,16 +156,24 @@ fn launch(l: &Layout, p: &projects::Project, s: &mut Session) -> Result<()> {
             let pid = child.id();
             s.windows.push(Opened {
                 pid,
+                client: None,
                 shell: w.terminal && w.argv.is_empty(),
             });
             thread::spawn(move || {
                 let _ = child.wait();
             });
-            for _ in 0..50 {
+            // These applications are also slower to start than a terminal.
+            let seconds = if app_id.is_some() { 15 } else { 3 };
+            let deadline = Instant::now() + Duration::from_secs(seconds);
+            while Instant::now() < deadline {
                 if let Some(client) = get("all-clients")?["clients"]
                     .as_array()
-                    .and_then(|a| a.iter().find(|c| c["pid"] == pid))
+                    .and_then(|a| launched(a, pid, app_id, &before))
                 {
+                    if client["pid"] != pid {
+                        let id = client["id"].as_u64();
+                        s.windows.last_mut().expect("just added").client = id;
+                    }
                     if client["monitor"] != s.monitor
                         || !client["tags"]
                             .as_array()
@@ -157,7 +196,7 @@ fn launch(l: &Layout, p: &projects::Project, s: &mut Session) -> Result<()> {
                 }
                 thread::sleep(Duration::from_millis(60));
             }
-            Err(format!("{id}: finestra non rilevata entro 3 s"))
+            Err(format!("{id}: finestra non rilevata entro {seconds} s"))
         }
         Layout::Split {
             axis,
@@ -178,10 +217,7 @@ fn launch(l: &Layout, p: &projects::Project, s: &mut Session) -> Result<()> {
 fn handle(v: Value, sessions: &mut Vec<Session>) -> Result<Value> {
     let clients = get("all-clients")?;
     let cs = clients["clients"].as_array().ok_or("IPC clients")?;
-    sessions.retain(|s| {
-        cs.iter()
-            .any(|c| s.windows.iter().any(|w| c["pid"] == w.pid))
-    });
+    sessions.retain(|s| cs.iter().any(|c| s.windows.iter().any(|w| w.owns(c))));
     if let Some(dir) = v["open"].as_str() {
         let settings = Config::load()?;
         projects::generate(Path::new(dir), &settings)?;
@@ -224,7 +260,7 @@ fn handle(v: Value, sessions: &mut Vec<Session>) -> Result<Value> {
     let focused = cs.iter().find(|c| c["is_focused"] == true);
     let active = focused.and_then(|c| {
         sessions.iter().find_map(|s| {
-            let window = s.windows.iter().find(|w| c["pid"] == w.pid)?;
+            let window = s.windows.iter().find(|w| w.owns(c))?;
             Some(json!({"name":s.name,"dir":s.dir,"monitor":s.monitor,"tag":s.tag,"shell":window.shell}))
         })
     });
@@ -292,6 +328,21 @@ pub fn watch() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn finds_a_window_of_another_process_only_if_new() {
+        let clients = [
+            json!({"id":1,"pid":10,"appid":"code"}),
+            json!({"id":2,"pid":10,"appid":"code"}),
+            json!({"id":3,"pid":11,"appid":"other"}),
+        ];
+        let id = |pid, app_id, before: &[u64]| {
+            launched(&clients, pid, app_id, before).map(|c| c["id"].as_u64().unwrap())
+        };
+        assert_eq!(id(99, Some("code"), &[1]), Some(2));
+        assert_eq!(id(99, Some("code"), &[1, 2]), None);
+        assert_eq!(id(99, None, &[]), None);
+        assert_eq!(id(11, Some("code"), &[1]), Some(3));
+    }
     #[test]
     fn skips_occupied_and_reserved() {
         let tags = json!({"all_tags":[{"monitor":"test","tags":[{"index":1,"client_count":1},{"index":2,"client_count":0},{"index":3,"client_count":0},{"index":6,"client_count":0}]}]});
