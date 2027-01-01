@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Il flake fornisce un modulo Home Manager, `homeModules.default`, per pacchetto, servizio, configurazione, template, tema e cartelle dei progetti.
+- Nella configurazione di esempio gli hook sono commentati: il conteggio delle ore si attiva solo per scelta.
 
 ## 0.3.0 - 2026-12-31
 

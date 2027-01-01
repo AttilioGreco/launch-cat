@@ -61,7 +61,6 @@ in
           template = [
             { name = "default"; files.".workspace.toml" = "workspace.toml"; }
           ];
-          hooks.active = [ "trak" "beat" ];
         }
       '';
       description = "Contenuto di {file}`~/.config/launch-cat/config.toml`, controllato durante la build.";

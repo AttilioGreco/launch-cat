@@ -50,10 +50,11 @@ name = "python"
 match = ["pyproject.toml", "requirements.txt", "manage.py"]
 packages = ["python3", "uv"]
 
-# Comandi eseguiti nella cartella del progetto che ha il focus.
+# Comandi eseguiti nella cartella del progetto che ha il focus. Spenti di default:
+# per contare le ore con `trak` togliere il commento ad active e inactive.
 [hooks]
-active = ["trak", "beat"]              # subito, poi ogni `interval` secondi
-inactive = ["trak", "beat", "--stop"]  # cambio progetto, chiusura o inattività
+# active = ["trak", "beat"]              # subito, poi ogni `interval` secondi
+# inactive = ["trak", "beat", "--stop"]  # cambio progetto, chiusura o inattività
 interval = 60
 idle = 600
-shells = false                         # le shell hanno già `trak hook`
+shells = false                           # le shell hanno già `trak hook`

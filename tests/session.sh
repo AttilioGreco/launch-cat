@@ -6,7 +6,7 @@ export XDG_RUNTIME_DIR="$d" XDG_CONFIG_HOME="$d/config" LAUNCH_CAT_PROJECTS_DIRS
 mkdir -p "$d/demo" "$d/repo/.git" "$d/config/launch-cat"
 cp -r examples/templates "$d/config/launch-cat/"
 # Hook finti: registrano evento e cartella.
-sed -e 's/"trak", "beat", "--stop"/"hook", "stop"/; s/"trak", "beat"/"hook", "beat"/' \
+sed -e 's/^# \(active\|inactive\) = /\1 = /' -e 's/"trak", "beat", "--stop"/"hook", "stop"/; s/"trak", "beat"/"hook", "beat"/' \
     examples/config.toml > "$d/config/launch-cat/config.toml"
 mkdir -p "$d/plain/.git"
 mkdir "$d/repo/web"; touch "$d/repo/Cargo.toml" "$d/repo/web/tsconfig.json"; echo mio > "$d/repo/.envrc"

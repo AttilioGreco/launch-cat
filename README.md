@@ -153,9 +153,9 @@ Nei file dei template `{{packages}}` diventa l'elenco dei pacchetti di tutti i l
 
 ### Hook
 
-`[hooks]` esegue `active` nella cartella del progetto che ha il focus, subito e poi ogni `interval` secondi. Esegue `inactive` quando il focus passa altrove, la finestra si chiude o non c'è attività per `idle` secondi. L'inattività è rilevata da swayidle: se manca o termina, gli hook si fermano. Dopo una modifica agli hook riavviare il servizio.
+Gli hook sono spenti finché non si impostano `active` o `inactive`. `[hooks]` esegue `active` nella cartella del progetto che ha il focus, subito e poi ogni `interval` secondi. Esegue `inactive` quando il focus passa altrove, la finestra si chiude o non c'è attività per `idle` secondi. L'inattività è rilevata da swayidle: se manca o termina, gli hook si fermano. Dopo una modifica agli hook riavviare il servizio.
 
-L'esempio invia le ore a Hours Bot con `trak`, che deve essere nel PATH del servizio. Il progetto va collegato una volta con `trak link` o `trak new-project`. I terminali senza comando sono esclusi perché li conta già `trak hook`; `shells = true` li include.
+L'esempio, commentato, invia le ore a Hours Bot con `trak`, che deve essere nel PATH del servizio e aver eseguito `trak login`. Il progetto va collegato una volta con `trak link` o `trak new-project`. I terminali senza comando sono esclusi perché li conta già `trak hook`; `shells = true` li include.
 
 ## Limiti del prototipo
 
