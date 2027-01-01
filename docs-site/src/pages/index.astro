@@ -1,0 +1,204 @@
+---
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import picker from '../assets/picker.png';
+import project from '../assets/project.png';
+import apps from '../assets/apps.png';
+
+const repo = 'https://github.com/AttilioGreco/launch-cat';
+const jsonLd = JSON.stringify({
+	'@context': 'https://schema.org',
+	'@type': 'SoftwareApplication',
+	name: 'launch-cat',
+	applicationCategory: 'UtilitiesApplication',
+	operatingSystem: 'Linux',
+	offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' },
+	url: 'https://launch-cat.crazylinux.it/',
+	codeRepository: repo,
+	sameAs: [repo],
+});
+const widths = [640, 960, 1280, 1600];
+
+const workspace = `[windows]
+editor = { argv = ["nvim", "."], terminal = true }
+tests = { argv = ["cargo", "watch"], terminal = true }
+shell = { terminal = true }
+
+[layout]
+axis = "x"
+ratio = 0.6
+first = "editor"
+
+[layout.second]
+axis = "y"
+ratio = 0.5
+first = "tests"
+second = "shell"`;
+
+const template = `[[language]]
+name = "rust"
+match = ["Cargo.toml"]
+packages = ["cargo", "rustc", "clippy"]
+
+[[template]]
+name = "code"
+language = true
+
+[template.files]
+".workspace.toml" = "workspace.toml"
+".envrc" = "envrc-nix"
+"shell.nix" = "shell.nix"`;
+
+const hooks = `[hooks]
+active = ["my-tracker", "start"]
+inactive = ["my-tracker", "stop"]
+interval = 60
+idle = 600`;
+
+const flake = `inputs.launch-cat = {
+  url = "github:AttilioGreco/launch-cat";
+  inputs.nixpkgs.follows = "nixpkgs";
+};`;
+
+const home = `imports = [ inputs.launch-cat.homeModules.default ];
+
+programs.launch-cat = {
+  enable = true;
+  projectDirs = [ "\${config.home.homeDirectory}/code" ];
+  settings = lib.importTOML ./launch-cat.toml;
+  templates = ./templates;
+};`;
+
+const mango = `bind=SUPER,d,spawn,launch-cat apps
+bind=SUPER,p,spawn,launch-cat projects
+
+# The picker floats
+window_rule=is_floating:1,app_id:^launch-cat$
+
+# Needed for project layouts
+tag_rule=id:*,layout_name:dwindle
+dwindle_manual_split=1`;
+---
+<Base title="launch-cat: an app and project launcher for MangoWM" description="A launcher for the MangoWM compositor. Pick a project and its editor, terminals and tools open side by side on a free tag. Written in Rust, with a Home Manager module.">
+	<script slot="head" type="application/ld+json" set:html={jsonLd} />
+
+	<section class="py-10">
+		<h1 class="max-w-3xl text-4xl font-bold tracking-tight text-balance sm:text-5xl">Pick a project. Every window opens in its place.</h1>
+		<p class="mt-5 max-w-2xl text-lg text-muted">
+			launch-cat is a launcher for <a href="https://mangowm.github.io" class="link">MangoWM</a>. It starts applications
+			like any other, and it opens whole projects: editor, terminals and tools, tiled the way you described them, on a
+			tag that was empty.
+		</p>
+		<p class="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
+			<a href="#install" class="rounded-full bg-accent px-5 py-2.5 font-semibold text-paper hover:opacity-90">Install launch-cat</a>
+			<span class="text-sm text-muted">Early version · Linux x86_64 · MangoWM only · interface in Italian</span>
+		</p>
+		<Image src={picker} widths={widths} sizes="(min-width: 1024px) 984px, 100vw" loading="eager" alt="The project picker floating over an open project: a list of repositories with their languages, and a preview of the window layout of the selected one" class="mt-10 rounded-xl border border-line" />
+	</section>
+
+	<section id="layouts" class="scroll-mt-6 py-10">
+		<h2 class="text-2xl font-bold tracking-tight sm:text-3xl">One small file describes the windows</h2>
+		<p class="mt-3 max-w-2xl text-muted">
+			Each project can have a <code class="text-ink">.workspace.toml</code>. It names the windows and says how to split
+			the screen between them. Opening the project again takes you back to its tag instead of starting everything twice.
+		</p>
+		<div class="mt-7 grid gap-5 lg:grid-cols-[1.35fr_1fr]">
+			<pre class="code" tabindex="0"><code>{workspace}</code></pre>
+			<div role="img" aria-label="The resulting layout: editor on the left, tests above shell on the right" class="grid min-h-64 grid-cols-2 grid-rows-2 gap-2 rounded-xl border border-line bg-surface p-3">
+				<div class="tile row-span-2">editor</div>
+				<div class="tile">tests</div>
+				<div class="tile">shell</div>
+			</div>
+		</div>
+		<p class="mt-4 max-w-2xl text-sm text-muted">
+			For now the ratio only shapes the preview in the picker: MangoWM splits the real windows in half.
+		</p>
+		<Image src={project} widths={widths} sizes="(min-width: 1024px) 984px, 100vw" alt="An open project: the editor on the left, test results and program output in two terminals on the right" class="mt-8 rounded-xl border border-line" />
+	</section>
+
+	<section class="grid gap-x-12 gap-y-6 py-10 lg:grid-cols-2">
+		<div>
+			<h2 class="text-2xl font-bold tracking-tight">Any Git repository is a project</h2>
+			<p class="mt-3 text-muted">
+				There is nothing to register. launch-cat finds your repositories, recognises their languages, and lets you type
+				<code class="text-ink">rust</code> or <code class="text-ink">go</code> to see only those.
+			</p>
+			<p class="mt-3 text-muted">
+				The first time you open one without a workspace file, it creates the files from your templates. They can include a
+				<code class="text-ink">shell.nix</code> with the packages for every language it found. Files that already exist are never
+				overwritten.
+			</p>
+		</div>
+		<pre class="code" tabindex="0"><code>{template}</code></pre>
+	</section>
+
+	<section class="grid gap-x-12 gap-y-6 py-10 lg:grid-cols-2">
+		<div>
+			<h2 class="text-2xl font-bold tracking-tight">It knows which project you are working on</h2>
+			<p class="mt-3 text-muted">
+				launch-cat can run a command of yours while a project has the focus, and another when you leave it or step away
+				from the keyboard. Use it to track time, for example. It is off until you set it up.
+			</p>
+			<p class="mt-3 text-muted">
+				For a status bar, <code class="text-ink">launch-cat watch --json</code> prints the current project each time it changes.
+			</p>
+		</div>
+		<pre class="code" tabindex="0"><code>{hooks}</code></pre>
+	</section>
+
+	<section class="grid items-center gap-x-12 gap-y-6 py-10 lg:grid-cols-2">
+		<div>
+			<h2 class="text-2xl font-bold tracking-tight">Cloned code does not run by itself</h2>
+			<p class="mt-3 text-muted">
+				A workspace file can start any command, so one that came with a repository has to be approved first with
+				<code class="text-ink">launch-cat allow</code>. If the file changes, it has to be approved again.
+			</p>
+			<h2 class="mt-9 text-2xl font-bold tracking-tight">And it opens your apps</h2>
+			<p class="mt-3 text-muted">
+				The same window, with the applications installed on your system. Colours follow a small JSON theme file.
+			</p>
+		</div>
+		<Image src={apps} widths={widths} sizes="(min-width: 1024px) 470px, 100vw" alt="The application picker, listing installed programs with their icons" class="rounded-xl border border-line" />
+	</section>
+
+	<section id="install" class="scroll-mt-6 py-10">
+		<h2 class="text-2xl font-bold tracking-tight sm:text-3xl">Install</h2>
+		<p class="mt-3 max-w-2xl text-muted">You need Linux on x86_64 and a MangoWM session. With Nix you can try the picker without installing it:</p>
+		<pre class="code mt-4" tabindex="0"><code>nix run github:AttilioGreco/launch-cat#launch-cat-bin -- apps</code></pre>
+
+		<div class="mt-10 grid gap-x-12 gap-y-8 lg:grid-cols-2">
+			<div class="min-w-0">
+				<h3 class="text-lg font-semibold">1. Home Manager</h3>
+				<p class="mt-2 text-muted">
+					Add the flake input, then import the module. It installs the program, runs its background service and manages your
+					settings and templates. A mistake in them stops the build.
+				</p>
+				<pre class="code mt-4" tabindex="0"><code>{flake}</code></pre>
+				<pre class="code mt-3" tabindex="0"><code>{home}</code></pre>
+			</div>
+			<div class="min-w-0">
+				<h3 class="text-lg font-semibold">2. MangoWM</h3>
+				<p class="mt-2 text-muted">Bind two keys and turn on manual splits, so that windows land where the layout says.</p>
+				<pre class="code mt-4" tabindex="0"><code>{mango}</code></pre>
+				<h3 class="mt-8 text-lg font-semibold">Without Nix</h3>
+				<p class="mt-2 text-muted">
+					Take the binary from the <a href={`${repo}/releases/latest`} class="link">latest release</a> and start
+					<code class="text-ink">launch-cat daemon</code> with your session. Terminal windows use Alacritty. The
+					<a href={`${repo}#readme`} class="link">README</a> lists the requirements.
+				</p>
+			</div>
+		</div>
+	</section>
+
+	<section class="max-w-2xl py-10">
+		<h2 class="text-2xl font-bold tracking-tight">Where it is today</h2>
+		<p class="mt-3 text-muted">
+			launch-cat is young. It talks to MangoWM directly, so it does not work on other
+			compositors. Projects open on tags 1 to 5. The interface and the README are in Italian. Restarting the
+			background service closes the project windows it started.
+		</p>
+		<p class="mt-3 text-muted">
+			Found a bug or have a question? <a href={`${repo}/issues`} class="link">Open an issue on GitHub</a>.
+		</p>
+	</section>
+</Base>

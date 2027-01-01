@@ -84,6 +84,13 @@ bind=SUPER,d,spawn,launch-cat apps
 bind=SUPER,p,spawn,launch-cat projects
 ```
 
+Perché le finestre finiscano dove dice il layout, MangoWM deve usare `dwindle` con le divisioni manuali:
+
+```
+tag_rule=id:*,layout_name:dwindle
+dwindle_manual_split=1
+```
+
 ## Tema
 
 launch-cat legge i colori da `~/.config/launch-cat/theme.json`; se non c'è, da `~/.config/desktop-theme.json`, comune alle altre applicazioni. Le chiavi mancanti mantengono i colori predefiniti.

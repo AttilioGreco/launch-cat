@@ -1,0 +1,44 @@
+---
+import '../styles/global.css';
+import ogImage from '../assets/picker.png';
+import { getImage } from 'astro:assets';
+const { title, description } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const og = await getImage({ src: ogImage, width: 1200, height: 630, fit: 'cover', format: 'png' });
+const ogUrl = new URL(og.src, Astro.site);
+const repo = 'https://github.com/AttilioGreco/launch-cat';
+---
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{title}</title>
+		<meta name="description" content={description} />
+		<link rel="canonical" href={canonical} />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:url" content={canonical} />
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="launch-cat" />
+		<meta property="og:image" content={ogUrl} />
+		<meta name="twitter:card" content="summary_large_image" />
+		<slot name="head" />
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+	</head>
+	<body class="font-sans antialiased">
+		<header class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-6">
+			<a href="/" class="flex items-center gap-2 text-xl font-bold tracking-tight"><img src="/favicon.svg" alt="" width="40" height="40" /><span>launch-<span class="text-accent">cat</span></span></a>
+			<nav class="flex gap-5 text-sm text-muted">
+				<a href="/#layouts" class="hover:text-ink">Layouts</a>
+				<a href="/#install" class="hover:text-ink">Install</a>
+				<a href={repo} class="hover:text-ink">Source</a>
+			</nav>
+		</header>
+		<main class="mx-auto max-w-5xl px-5 pb-16"><slot /></main>
+		<footer class="mx-auto max-w-5xl border-t border-line px-5 py-6 text-sm text-muted">
+			From the same author: <a href="https://mail-cat.crazylinux.it" class="link">mail-cat</a> and <a href="https://music-cat.crazylinux.it" class="link">music-cat</a>.
+			No cookies and no analytics on this site. The projects in the screenshots are invented.
+		</footer>
+	</body>
+</html>
