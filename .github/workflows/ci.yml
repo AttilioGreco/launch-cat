@@ -21,3 +21,4 @@ jobs:
       - run: just check
       - uses: cachix/install-nix-action@v31
       - run: nix flake check --no-build
+      - run: bash tests/home-manager.sh

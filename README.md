@@ -9,7 +9,80 @@ nix run github:AttilioGreco/launch-cat#launch-cat-bin -- apps
 nix build github:AttilioGreco/launch-cat#launch-cat-bin
 ```
 
-Per Home Manager aggiungere `inputs.launch-cat.packages.${pkgs.stdenv.hostPlatform.system}.launch-cat-bin` a `home.packages` dopo aver dichiarato l'input flake `github:AttilioGreco/launch-cat`. Il pacchetto di default compila dai sorgenti. Il tarball Linux x86_64 richiede glibc 2.43 o successiva, libgcc, Wayland, xkbcommon e OpenGL. Il pacchetto Nix include le dipendenze runtime.
+Il pacchetto di default compila dai sorgenti. Il tarball Linux x86_64 richiede glibc 2.43 o successiva, libgcc, Wayland, xkbcommon e OpenGL. Il pacchetto Nix include le dipendenze runtime.
+
+## Home Manager
+
+Il flake fornisce un modulo che installa launch-cat, avvia il servizio e gestisce configurazione, template e tema. Dichiarare l'input:
+
+```nix
+inputs.launch-cat = {
+  url = "github:AttilioGreco/launch-cat";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+```
+
+Poi, nella configurazione di Home Manager, con `inputs` passato in `extraSpecialArgs`:
+
+```nix
+{ inputs, config, ... }:
+{
+  imports = [ inputs.launch-cat.homeModules.default ];
+
+  programs.launch-cat = {
+    enable = true;
+    projectDirs = [ "${config.home.homeDirectory}/src" ];
+
+    # Stessa struttura di config.toml.
+    settings = {
+      language = [
+        { name = "rust"; match = [ "Cargo.toml" ]; packages = [ "cargo" "rustc" ]; }
+        { name = "go"; match = [ "go.mod" ]; packages = [ "go" "gopls" ]; }
+      ];
+      template = [
+        {
+          name = "codice";
+          language = true;
+          files = {
+            ".workspace.toml" = "workspace.toml";
+            ".envrc" = "envrc";
+            "shell.nix" = "shell.nix";
+          };
+        }
+        { name = "default"; files.".workspace.toml" = "workspace.toml"; }
+      ];
+    };
+
+    # Sorgenti citati da `files`: testo, percorsi o un'intera cartella (templates = ./templates;).
+    templates = {
+      "workspace.toml" = ./workspace.toml;
+      "shell.nix" = ./shell.nix;
+      "envrc" = "use nix";
+    };
+  };
+}
+```
+
+| Opzione | Predefinito | Uso |
+|---|---|---|
+| `package` | `launch-cat-bin` | Pacchetto installato |
+| `settings` | `{ }` | `config.toml`: [template](#template), [linguaggi](#linguaggi) e [hook](#hook) |
+| `templates` | `{ }` | File o cartella in `~/.config/launch-cat/templates` |
+| `theme` | `null` | `theme.json`, per esempio `{ colors.accent = "#7eb5ff"; }` |
+| `projectDirs` | `[ ]` | Cartelle dei progetti, con percorso assoluto |
+| `systemd.enable` | `true` | Servizio utente |
+| `systemd.target` | `wayland.systemd.target` | Target della sessione che avvia il servizio |
+
+Chi ha già un `config.toml` può riusarlo con `settings = lib.importTOML ./config.toml;`. Un'opzione sconosciuta o un template mancante fanno fallire la build. Negli hook conviene il percorso completo del programma, per esempio `lib.getExe pkgs.hello`.
+
+L'attivazione non riavvia il servizio, perché chiuderebbe le finestre dei progetti aperti. I template nuovi valgono subito; per hook, `projectDirs` e aggiornamenti del pacchetto eseguire `systemctl --user restart launch-cat` quando i progetti sono chiusi, oppure rifare il login. Chi avvia già il servizio con una propria unità deve rimuoverla e chiudere i progetti prima della prima attivazione.
+
+Le scorciatoie restano nella configurazione di MangoWM:
+
+```
+bind=SUPER,d,spawn,launch-cat apps
+bind=SUPER,p,spawn,launch-cat projects
+```
 
 ## Tema
 
@@ -37,17 +110,11 @@ cargo test --locked
 bash tests/session.sh
 ```
 
-Il test di sessione usa un socket temporaneo e simula mmsg, Alacritty e swayidle.
+Il test di sessione usa un socket temporaneo e simula mmsg, Alacritty e swayidle. `bash tests/home-manager.sh` costruisce il modulo Home Manager e ne controlla i file; richiede Nix.
 
-## Installazione locale per Home Manager
+## Senza Home Manager
 
-```sh
-mkdir -p ~/.local/share
-nix build .#launch-cat-bin --out-link ~/.local/share/launch-cat
-~/.local/share/launch-cat/bin/launch-cat apps
-```
-
-Il modulo MangoWM di nixOS avvia il servizio al login. Per provarlo manualmente avviare `launch-cat daemon` nel terminale della sessione e usare un altro terminale per i comandi successivi. Dopo un aggiornamento riavviare il servizio utente.
+Avviare `launch-cat daemon` nella sessione MangoWM, per esempio con un servizio utente. Senza servizio funzionano le applicazioni e l'elenco dei progetti, ma non la loro apertura.
 
 ## Progetti
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Il flake fornisce un modulo Home Manager, `homeModules.default`, per pacchetto, servizio, configurazione, template, tema e cartelle dei progetti.
+
 ## 0.3.0 - 2026-12-31
 
 - Nido ora si chiama `launch-cat`: cambiano comando, pacchetti Nix, app_id, `~/.config/launch-cat`, `LAUNCH_CAT_PROJECTS_DIRS` e il file di progetto, ora `.workspace.toml`. I vecchi nomi non vengono letti e i progetti vanno riautorizzati.
